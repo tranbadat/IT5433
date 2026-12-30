@@ -17,8 +17,8 @@ async function resetData() {
 }
 
 /**
- * Chạy sau setval của seed() vì không nêu id. Chỉ chèn khi email chưa có, không "do update":
- * khởi động lại không được ghi đè tài khoản người dùng đã sửa (DA-R-08).
+ * Chạy sau setval của seed() vì không nêu id. Chỉ chèn khi email chưa có và bác sĩ chưa có tài khoản, không
+ * "do update": khởi động lại không được ghi đè hay nhân đôi tài khoản người dùng đã sửa (DA-R-08).
  */
 async function seedDoctorAccounts() {
   await pool.query(`
@@ -33,7 +33,9 @@ async function seedDoctorAccounts() {
       (6, 'bao.bs@medbook.local')
     ) as account(doctor_id, email)
     join doctors d on d.id = account.doctor_id
-    where not exists (select 1 from users u where lower(u.email) = account.email)
+    where not exists (
+      select 1 from users u where lower(u.email) = account.email or u.doctor_id = account.doctor_id
+    )
     order by account.doctor_id;
   `);
 }
