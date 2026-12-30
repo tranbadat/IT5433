@@ -1,4 +1,5 @@
 const { pool, query } = require("../db/pool");
+const { slotStart, effectiveEnd, blockedByTimeOff } = require("./timeOffSql");
 
 // Hàm nhận `client` chạy trong giao dịch của service. Hàm dùng được cả trong lẫn ngoài giao dịch
 // nhận `client` ở cuối và mặc định là pool.
@@ -102,6 +103,42 @@ async function deleteShift(client, id) {
   await client.query("delete from work_shifts where id = $1", [id]);
 }
 
+// ---------- Mở khung giờ ----------
+
+/**
+ * Phân loại rồi chèn các khung giờ dự kiến bằng một câu lệnh, nên hoặc xong cả hoặc không có gì (DA-FR-014).
+ * Mỗi khung chỉ mang một kết quả; thứ tự các nhánh `case` là thứ tự ưu tiên ở DA-BR-24.
+ * Trả { past, timeOff, overlap, created }. Phải đang giữ khóa bác sĩ để hai lần mở không cùng chèn (DA-FR-015).
+ */
+async function insertPlannedSlots(client, doctorId, slots) {
+  const result = await client.query(
+    `with candidate as (
+       select $1::integer as doctor_id, p.date, p.start_time, p.end_time
+       from unnest($2::date[], $3::time[], $4::time[]) as p(date, start_time, end_time)
+     ), classified as (
+       select c.*, case
+         when ${slotStart("c")} <= localtimestamp then 'past'
+         when ${blockedByTimeOff("c")} then 'timeOff'
+         when exists (
+           select 1 from slots s
+           where s.doctor_id = c.doctor_id and s.date = c.date
+             and ${slotStart("s")} < ${effectiveEnd("c")} and ${effectiveEnd("s")} > ${slotStart("c")}
+         ) then 'overlap'
+         else 'created'
+       end as outcome
+       from candidate c
+     ), inserted as (
+       insert into slots (doctor_id, date, start_time, end_time)
+       select doctor_id, date, start_time, end_time from classified
+       where outcome = 'created' order by date, start_time
+     )
+     select outcome, count(*)::int as count from classified group by outcome`,
+    [doctorId, slots.map((s) => s.date), slots.map((s) => s.startTime), slots.map((s) => s.endTime)],
+  );
+  const counts = Object.fromEntries(result.rows.map((row) => [row.outcome, row.count]));
+  return { past: 0, timeOff: 0, overlap: 0, created: 0, ...counts };
+}
+
 module.exports = {
   currentDate,
   findDoctor,
@@ -112,4 +149,5 @@ module.exports = {
   insertShift,
   replaceShift,
   deleteShift,
+  insertPlannedSlots,
 };

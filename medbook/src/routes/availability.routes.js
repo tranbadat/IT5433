@@ -51,4 +51,12 @@ router.delete("/shifts/:id", async (req, res, next) => {
   }
 });
 
+router.post("/slots", async (req, res, next) => {
+  try {
+    res.json({ data: await availabilityService.openSlots({ user: req.user, input: req.body }) });
+  } catch (error) {
+    next(error);
+  }
+});
+
 module.exports = router;

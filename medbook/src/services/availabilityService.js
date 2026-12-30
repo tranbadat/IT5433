@@ -2,7 +2,7 @@ const { withTransaction } = require("../db/pool");
 const availabilityRepository = require("../repositories/availabilityRepository");
 const doctorRepository = require("../repositories/doctorRepository");
 const { parseId } = require("../utils/validate");
-const { parseTime, parseDate, addDays, daysBetween, toMinutes } = require("../utils/schedule");
+const { parseTime, parseDate, addDays, daysBetween, isoWeekday, toMinutes, planSlots } = require("../utils/schedule");
 const { httpError } = require("../errors");
 
 const DEFAULT_SLOT_MINUTES = 30;
@@ -151,6 +151,32 @@ async function deleteShift({ user, shiftId, doctorId: requestedDoctorId }) {
   return { id };
 }
 
+// ---------- Mở khung giờ ----------
+
+/** Khoảng ngày có ít nhất một ngày rơi vào thứ của một ca. */
+function coversAnyShift({ from, to }, shifts) {
+  const lastOffset = daysBetween(from, to);
+  const firstWeekday = isoWeekday(from);
+  return shifts.some(({ weekday }) => (weekday - firstWeekday + DAYS_PER_WEEK) % DAYS_PER_WEEK <= lastOffset);
+}
+
+/** Tạo khung giờ từ các ca trong khoảng ngày. Không kích hoạt danh sách chờ (DA-BR-15). */
+async function openSlots({ user, input }) {
+  const doctorId = resolveEditableDoctorId({ user, doctorId: input.doctorId });
+  const period = validatePeriod(input);
+  if (period.from < (await availabilityRepository.currentDate())) {
+    throw httpError(400, "Chỉ mở được khung giờ từ hôm nay trở đi");
+  }
+
+  return withTransaction(async (client) => {
+    await lockDoctor(client, doctorId);
+    const shifts = await availabilityRepository.listShifts(doctorId, client);
+    const planned = planSlots({ ...period, shifts });
+    const { created, ...skipped } = await availabilityRepository.insertPlannedSlots(client, doctorId, planned);
+    return { created, skipped, hasShift: coversAnyShift(period, shifts) };
+  });
+}
+
 // ---------- Tổng quan ----------
 
 async function resolvePeriod({ from, to }) {
@@ -167,4 +193,4 @@ async function getOverview({ user, doctorId: requestedDoctorId, from, to }) {
   return { doctor, ...period, canEdit: true, shifts: await availabilityRepository.listShifts(doctorId) };
 }
 
-module.exports = { saveShift, deleteShift, getOverview };
+module.exports = { saveShift, deleteShift, openSlots, getOverview };
