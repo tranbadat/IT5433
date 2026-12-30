@@ -3,6 +3,7 @@ import { api, el, escapeHtml } from "../api.js";
 import { context, onSubmit } from "./availabilityContext.js";
 import { bindShifts, renderShifts, resetShiftForm } from "./availabilityShifts.js";
 import { bindOpenSlots, prepareOpenSlots, resetOpenSlots } from "./availabilityOpenSlots.js";
+import { bindTimeOff, prepareTimeOff, renderTimeOff, resetTimeOff } from "./availabilityTimeOff.js";
 
 /* Màn hình lịch bác sĩ, dùng chung cho bác sĩ và nhân viên (DA-R-18): chọn bác sĩ, tải một lần
    toàn bộ lịch rồi giao cho từng khối vẽ phần của mình. */
@@ -42,6 +43,7 @@ function switchDoctor(doctorId) {
   el("availabilityRange").classList.toggle("hidden", !context.doctorId);
   resetShiftForm();
   resetOpenSlots();
+  resetTimeOff();
 }
 
 /** Gọi sau mỗi lần đăng nhập: bác sĩ xem lịch của mình, nhân viên chưa chọn ai. */
@@ -74,8 +76,10 @@ function render(data) {
   });
 
   renderShifts(data);
+  renderTimeOff(data);
   if (canEdit) {
     prepareOpenSlots(data);
+    prepareTimeOff(data);
   }
   syncNav();
 }
@@ -110,4 +114,5 @@ export function bindAvailability(guard) {
   );
   bindShifts();
   bindOpenSlots();
+  bindTimeOff();
 }

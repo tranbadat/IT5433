@@ -443,6 +443,62 @@
                 </form>
               </section>
             </div>
+
+            <div class="col">
+              <section id="timeOffPanel" class="panel">
+                <header class="panel-head">
+                  <div>
+                    <h2>Khoảng nghỉ</h2>
+                    <p>Khung giờ giao với khoảng nghỉ không đặt được. Lịch hẹn đã có vẫn giữ nguyên.</p>
+                  </div>
+                </header>
+                <form id="timeOffForm" class="newslot" data-edit-only>
+                  <fieldset class="choices">
+                    <legend class="field-label">Kiểu nghỉ</legend>
+                    <label class="choice">
+                      <input type="radio" name="timeOffKind" value="allDay" checked />
+                      <span>Trọn ngày</span>
+                    </label>
+                    <label class="choice">
+                      <input type="radio" name="timeOffKind" value="hours" />
+                      <span>Theo giờ</span>
+                    </label>
+                  </fieldset>
+                  <div id="timeOffDays" class="field-grid">
+                    <label class="field">
+                      <span class="field-label">Ngày đầu</span>
+                      <input id="timeOffStart" type="date" />
+                    </label>
+                    <label class="field">
+                      <span class="field-label">Ngày cuối</span>
+                      <input id="timeOffEnd" type="date" aria-describedby="timeOffEndNote" />
+                    </label>
+                    <p id="timeOffEndNote" class="form-note">Để trống ngày cuối nếu chỉ nghỉ một ngày.</p>
+                  </div>
+                  <div id="timeOffHours" class="field-grid hidden">
+                    <label class="field field--wide">
+                      <span class="field-label">Ngày nghỉ</span>
+                      <input id="timeOffDate" type="date" />
+                    </label>
+                    <label class="field">
+                      <span class="field-label">Nghỉ từ</span>
+                      <input id="timeOffFrom" type="time" value="08:00" />
+                    </label>
+                    <label class="field">
+                      <span class="field-label">Nghỉ đến</span>
+                      <input id="timeOffTo" type="time" value="12:00" />
+                    </label>
+                  </div>
+                  <label class="field">
+                    <span class="field-label">Lý do (không bắt buộc)</span>
+                    <input id="timeOffReason" maxlength="200" autocomplete="off" />
+                  </label>
+                  <button type="submit" class="btn btn--primary btn--block">Khai nghỉ</button>
+                </form>
+                <div id="timeOffAffected" class="affected hidden" role="status"></div>
+                <div id="timeOffList" class="rail-wrap"></div>
+              </section>
+            </div>
           </div>
         </section>
       </main>

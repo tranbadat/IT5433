@@ -74,6 +74,7 @@ const NAV = {
     ["availabilityView", "Lịch bác sĩ"],
     ["shiftsPanel", "Ca hằng tuần"],
     ["openSlotsPanel", "Mở khung giờ"],
+    ["timeOffPanel", "Khoảng nghỉ"],
   ],
 };
 

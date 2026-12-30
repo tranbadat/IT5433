@@ -1329,6 +1329,54 @@ legend {
   color: var(--muted);
 }
 
+.choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--gap-2) var(--gap-5);
+}
+
+.choices > legend {
+  margin-bottom: 0.35rem;
+}
+
+.choice {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+
+.choice input {
+  width: 1rem;
+  height: 1rem;
+  margin: 0;
+  padding: 0;
+  accent-color: var(--brand);
+}
+
+.field--wide {
+  grid-column: 1 / -1;
+}
+
+.affected {
+  padding: var(--gap-3) var(--gap-5);
+  border-bottom: 1px solid var(--line);
+  background: var(--warn-tint);
+  font-size: var(--text-sm);
+}
+
+/* Nền tiêu đề ngày của time rail phải theo nền của khối thông báo */
+.affected .rail-day {
+  position: static;
+  background: none;
+}
+
+/* Khoảng nghỉ đã hủy vẫn cần đọc rõ người khai, người hủy nên không làm mờ như lịch hẹn đã hủy */
+.rail-row.is-cancelled::before {
+  border-color: var(--bad-line);
+}
+
 /* ─────────────────────────────  TRỐNG & TOAST  ───────────────────────────── */
 
 .empty {

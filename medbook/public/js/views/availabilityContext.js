@@ -1,4 +1,5 @@
-import { api, toast } from "../api.js";
+import { api, escapeHtml, toast } from "../api.js";
+import { appointmentChip, renderRail } from "../ui.js";
 
 /* Phần dùng chung của các khối trong màn hình lịch bác sĩ. */
 
@@ -61,3 +62,29 @@ export function timeRange({ startTime, endTime }) {
   return `${startTime}–${endTime}`;
 }
 
+/** Bản sao sắp theo ngày rồi giờ; renderRail chỉ gộp các mục cùng ngày đứng liền nhau. */
+export function sortByStart(items) {
+  const key = (item) => `${item.date} ${item.startTime}`;
+  return [...items].sort((a, b) => key(a).localeCompare(key(b)));
+}
+
+/**
+ * Danh sách lịch hẹn nằm trong khoảng nghỉ. Nhân viên nhận thêm tên, số điện thoại và trạng thái;
+ * bác sĩ chỉ nhận ngày và giờ, nên dòng của bác sĩ không có các phần đó.
+ */
+export function renderAppointments(node, appointments, emptyText) {
+  renderRail(node, sortByStart(appointments), {
+    emptyText,
+    row: (item) => ({
+      state: item.status === "confirmed" ? "is-done" : "is-pending",
+      body: item.patientName
+        ? `
+          <span class="rail-main">
+            <span class="rail-title">${escapeHtml(item.patientName)}</span>
+            <span class="rail-meta"><span class="mono">${escapeHtml(item.patientPhone)}</span></span>
+          </span>
+          <span class="rail-actions">${appointmentChip(item.status)}</span>`
+        : '<span class="rail-main"><span class="rail-title">Có lịch hẹn</span></span>',
+    }),
+  });
+}
