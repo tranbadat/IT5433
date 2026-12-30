@@ -27,7 +27,7 @@
 
 | HTTP | Khi nào | Thông báo |
 | :---: | --- | --- |
-| 400 | Body không phải JSON hợp lệ | `Dữ liệu gửi lên không đọc được` |
+| 400 | Body không phải JSON hợp lệ, hoặc đường dẫn mã hóa hỏng; body quá lớn thì 413, kiểu mã hóa không hỗ trợ thì 415 | `Dữ liệu gửi lên không đọc được` |
 | 401 | Thiếu hoặc sai header | như hệ thống hiện tại |
 | 403 | Người gọi là bệnh nhân; hoặc bác sĩ nêu `doctorId` của người khác ở endpoint ghi | `Không đủ quyền` |
 | 400 | Nhân viên không nêu `doctorId` | `Thiếu bác sĩ` |
@@ -112,6 +112,8 @@ Khi người gọi là bác sĩ và `doctorId` là của người khác, **200**
 }
 ```
 
+`timeOff` ở đây theo cùng điều kiện `active` như trên, nên khoảng nghỉ đã hết trong ngày `from` vẫn có mặt.
+
 Không có `slots`, `affectedAppointments`, lý do, người khai, người hủy, và không có khoảng nghỉ đã hủy (DA-BR-21). Bác sĩ không tồn
 tại → 404 `Không tìm thấy bác sĩ`.
 
@@ -146,7 +148,8 @@ lần gửi sau thắng (DA-BR-26).
 | 404 | `PUT` ca không tồn tại, hoặc không thuộc bác sĩ nhân viên đã nêu | `Không tìm thấy ca làm việc` |
 | 409 | Chồng ca khác cùng thứ | `Ca bị chồng giờ với ca 08:00–12:00 cùng thứ` |
 
-Lần thêm bị thua trong hai yêu cầu đồng thời cũng nhận 409 này. Khung giờ và lịch hẹn đã có không đổi (DA-FR-007).
+Lần thêm bị thua trong hai yêu cầu đồng thời cũng nhận 409 này. Nếu ràng buộc của DB chặn trước, thông báo là
+`Ca bị chồng giờ với ca khác cùng thứ`. Khung giờ và lịch hẹn đã có không đổi (DA-FR-007).
 
 *DA-AC-1.1–1.15.*
 
@@ -202,7 +205,8 @@ một ngày. Người khai là tài khoản trong `X-Demo-User-Id`; mọi trư�
 | 400 | `endDate` trước `startDate` | `Ngày cuối không được trước ngày đầu` |
 | 400 | Kết thúc không sau bắt đầu | `Giờ kết thúc phải sau giờ bắt đầu` |
 | 400 | Có giờ nhưng `endDate` khác `startDate` | `Nghỉ theo giờ chỉ áp dụng trong một ngày` |
-| 400 | Lý do dài hơn 200 ký tự | `Lý do tối đa 200 ký tự` |
+| 400 | `reason` không phải chuỗi, hoặc chứa ký tự NUL | `Lý do không hợp lệ` |
+| 400 | Lý do dài hơn 200 ký tự, đếm sau khi bỏ khoảng trắng hai đầu | `Lý do tối đa 200 ký tự` |
 | 400 | Đã trôi qua hoàn toàn | `Khoảng nghỉ đã trôi qua` |
 | 409 | Trùng khớp khoảng nghỉ còn hiệu lực | `Khoảng nghỉ này đã được khai` |
 
