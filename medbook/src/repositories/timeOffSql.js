@@ -16,4 +16,7 @@ const overlapsTimeOff = (a) => `
 
 const blockedByTimeOff = (a) => `exists (select 1 from time_off o where ${overlapsTimeOff(a)})`;
 
-module.exports = { slotStart, effectiveEnd, overlapsTimeOff, blockedByTimeOff };
+/** Khung giờ bệnh nhân thấy và đặt được: còn trống, từ hôm nay, không bị khóa do bác sĩ nghỉ. */
+const bookable = (a) => `${a}.status = 'available' and ${a}.date >= current_date and not ${blockedByTimeOff(a)}`;
+
+module.exports = { slotStart, effectiveEnd, overlapsTimeOff, blockedByTimeOff, bookable };

@@ -10,6 +10,7 @@ const MIN_SLOT_MINUTES = 10;
 const MAX_SLOT_MINUTES = 120;
 const DAYS_PER_WEEK = 7;
 const MAX_PERIOD_DAYS = 31;
+const MAX_REASON_LENGTH = 200;
 
 const isMissing = (value) => value === undefined || value === null || value === "";
 const formatRange = ({ startTime, endTime }) => `${startTime}–${endTime}`;
@@ -46,17 +47,32 @@ async function lockDoctor(client, doctorId) {
 
 // ---------- Kiểm dữ liệu ----------
 
-function validateTimeRange({ startTime, endTime }) {
-  if (!parseTime(startTime) || !parseTime(endTime)) throw httpError(400, "Giờ không hợp lệ, dùng dạng HH:MM");
+function assertTimeFormat(...times) {
+  if (!times.every(parseTime)) throw httpError(400, "Giờ không hợp lệ, dùng dạng HH:MM");
+}
+
+function assertTimeOrder({ startTime, endTime }) {
   if (endTime <= startTime) throw httpError(400, "Giờ kết thúc phải sau giờ bắt đầu");
+}
+
+function validateTimeRange({ startTime, endTime }) {
+  assertTimeFormat(startTime, endTime);
+  assertTimeOrder({ startTime, endTime });
   return { startTime, endTime };
 }
 
+function assertDateFormat(...dates) {
+  if (!dates.every(parseDate)) throw httpError(400, "Ngày không hợp lệ, dùng dạng YYYY-MM-DD");
+}
+
+function assertDateOrder(from, to) {
+  if (daysBetween(from, to) < 0) throw httpError(400, "Ngày cuối không được trước ngày đầu");
+}
+
 function validatePeriod({ from, to }) {
-  if (!parseDate(from) || !parseDate(to)) throw httpError(400, "Ngày không hợp lệ, dùng dạng YYYY-MM-DD");
-  const days = daysBetween(from, to) + 1;
-  if (days < 1) throw httpError(400, "Ngày cuối không được trước ngày đầu");
-  if (days > MAX_PERIOD_DAYS) throw httpError(400, `Khoảng ngày tối đa ${MAX_PERIOD_DAYS} ngày`);
+  assertDateFormat(from, to);
+  assertDateOrder(from, to);
+  if (daysBetween(from, to) + 1 > MAX_PERIOD_DAYS) throw httpError(400, `Khoảng ngày tối đa ${MAX_PERIOD_DAYS} ngày`);
   return { from, to };
 }
 
@@ -100,6 +116,33 @@ function validateShift({ weekday, startTime, endTime, slotMinutes, breaks = [] }
     slotMinutes: validateSlotMinutes(slotMinutes, range),
     breaks: validateBreaks(breaks, range),
   };
+}
+
+function validateReason(reason) {
+  if (isMissing(reason)) return null;
+  // PostgreSQL không lưu được ký tự NUL trong kiểu chữ.
+  if (typeof reason !== "string" || reason.includes("\0")) throw httpError(400, "Lý do không hợp lệ");
+  const text = reason.trim();
+  // Đếm theo ký tự như varchar của PostgreSQL, không theo đơn vị UTF-16 của .length.
+  if ([...text].length > MAX_REASON_LENGTH) throw httpError(400, `Lý do tối đa ${MAX_REASON_LENGTH} ký tự`);
+  return text || null;
+}
+
+/** Có một trong hai giờ thì là nghỉ theo giờ trong một ngày; không có giờ nào là nghỉ trọn ngày. */
+function validateTimeOff(input) {
+  const { startDate } = input;
+  const endDate = isMissing(input.endDate) ? startDate : input.endDate;
+  const isAllDay = isMissing(input.startTime) && isMissing(input.endTime);
+  const range = isAllDay ? { startTime: null, endTime: null } : { startTime: input.startTime, endTime: input.endTime };
+
+  assertDateFormat(startDate, endDate);
+  if (!isAllDay) assertTimeFormat(range.startTime, range.endTime);
+  assertDateOrder(startDate, endDate);
+  if (!isAllDay) {
+    assertTimeOrder(range);
+    if (endDate !== startDate) throw httpError(400, "Nghỉ theo giờ chỉ áp dụng trong một ngày");
+  }
+  return { startDate, endDate, ...range, reason: validateReason(input.reason) };
 }
 
 // ---------- Ca hằng tuần ----------
@@ -177,11 +220,58 @@ async function openSlots({ user, input }) {
   });
 }
 
+// ---------- Khoảng nghỉ ----------
+
+/** Bác sĩ chỉ nhận ngày và giờ của lịch hẹn; liên hệ bệnh nhân là việc của nhân viên. */
+function toAffectedAppointments(user, appointments) {
+  if (user.role === "staff") return appointments;
+  return appointments.map(({ date, startTime, endTime }) => ({ date, startTime, endTime }));
+}
+
+async function declareTimeOff({ user, input }) {
+  const doctorId = resolveEditableDoctorId({ user, doctorId: input.doctorId });
+  const period = validateTimeOff(input);
+  try {
+    return await withTransaction(async (client) => {
+      await lockDoctor(client, doctorId);
+      // Người khai luôn là tài khoản đang đăng nhập, không đọc từ body (DA-BR-22).
+      const id = await availabilityRepository.insertTimeOff(client, { ...period, doctorId, createdBy: user.id });
+      if (id === null) throw httpError(400, "Khoảng nghỉ đã trôi qua");
+      const affected = await availabilityRepository.listAppointmentsInTimeOff(client, id);
+      return {
+        timeOff: await availabilityRepository.findTimeOff(id, client),
+        affectedAppointments: toAffectedAppointments(user, affected),
+      };
+    });
+  } catch (error) {
+    if (error.constraint === "one_active_time_off_per_period") throw httpError(409, "Khoảng nghỉ này đã được khai");
+    throw error;
+  }
+}
+
+/** Chọn thông báo cho lần hủy không cập nhật được dòng nào. */
+async function explainCancelFailure({ user, doctorId, id }) {
+  if (!(await availabilityRepository.findDoctor(doctorId))) throw httpError(404, "Không tìm thấy bác sĩ");
+  const ownerId = await availabilityRepository.findTimeOffOwner(id);
+  assertOwned({ user, doctorId, ownerId, notFoundMessage: "Không tìm thấy khoảng nghỉ" });
+  const { status } = await availabilityRepository.findTimeOff(id);
+  throw httpError(409, status === "cancelled" ? "Khoảng nghỉ đã bị hủy" : "Khoảng nghỉ đã kết thúc, không hủy được");
+}
+
+/** Không kích hoạt danh sách chờ (DA-BR-15). */
+async function cancelTimeOff({ user, timeOffId, doctorId: requestedDoctorId }) {
+  const doctorId = resolveEditableDoctorId({ user, doctorId: requestedDoctorId });
+  const id = parseId(timeOffId);
+  const isCancelled = await availabilityRepository.cancelTimeOff({ id, doctorId, cancelledBy: user.id });
+  if (!isCancelled) await explainCancelFailure({ user, doctorId, id });
+  return availabilityRepository.findTimeOff(id);
+}
+
 // ---------- Tổng quan ----------
 
 async function resolvePeriod({ from, to }) {
   const start = isMissing(from) ? await availabilityRepository.currentDate() : from;
-  if (!parseDate(start)) throw httpError(400, "Ngày không hợp lệ, dùng dạng YYYY-MM-DD");
+  assertDateFormat(start);
   return validatePeriod({ from: start, to: isMissing(to) ? addDays(start, DAYS_PER_WEEK - 1) : to });
 }
 
@@ -190,7 +280,13 @@ async function getOverview({ user, doctorId: requestedDoctorId, from, to }) {
   const period = await resolvePeriod({ from, to });
   const doctor = await availabilityRepository.findDoctor(doctorId);
   if (!doctor) throw httpError(404, "Không tìm thấy bác sĩ");
-  return { doctor, ...period, canEdit: true, shifts: await availabilityRepository.listShifts(doctorId) };
+  return {
+    doctor,
+    ...period,
+    canEdit: true,
+    shifts: await availabilityRepository.listShifts(doctorId),
+    timeOff: await availabilityRepository.listTimeOff(doctorId, period),
+  };
 }
 
-module.exports = { saveShift, deleteShift, openSlots, getOverview };
+module.exports = { saveShift, deleteShift, openSlots, declareTimeOff, cancelTimeOff, getOverview };

@@ -59,4 +59,25 @@ router.post("/slots", async (req, res, next) => {
   }
 });
 
+router.post("/time-off", async (req, res, next) => {
+  try {
+    res.status(201).json({ data: await availabilityService.declareTimeOff({ user: req.user, input: req.body }) });
+  } catch (error) {
+    next(error);
+  }
+});
+
+router.post("/time-off/:id/cancel", async (req, res, next) => {
+  try {
+    const cancelled = await availabilityService.cancelTimeOff({
+      user: req.user,
+      timeOffId: req.params.id,
+      doctorId: req.body.doctorId,
+    });
+    res.json({ data: cancelled });
+  } catch (error) {
+    next(error);
+  }
+});
+
 module.exports = router;

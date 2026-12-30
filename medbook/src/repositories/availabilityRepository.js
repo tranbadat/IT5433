@@ -1,5 +1,5 @@
 const { pool, query } = require("../db/pool");
-const { slotStart, effectiveEnd, blockedByTimeOff } = require("./timeOffSql");
+const { slotStart, effectiveEnd, overlapsTimeOff, blockedByTimeOff } = require("./timeOffSql");
 
 // Hàm nhận `client` chạy trong giao dịch của service. Hàm dùng được cả trong lẫn ngoài giao dịch
 // nhận `client` ở cuối và mặc định là pool.
@@ -139,6 +139,100 @@ async function insertPlannedSlots(client, doctorId, slots) {
   return { past: 0, timeOff: 0, overlap: 0, created: 0, ...counts };
 }
 
+// ---------- Khoảng nghỉ ----------
+
+// Nghỉ theo giờ chỉ nhận giờ kết thúc 00:01–23:59, nên kết thúc đúng 00:00 luôn là nghỉ trọn ngày (DA-R-03).
+const isAllDay = "o.ends_at::time = '00:00'";
+
+function timeOffSelect(where) {
+  return `
+    select
+      o.id,
+      to_char(o.starts_at, 'YYYY-MM-DD') as "startDate",
+      to_char(o.ends_at - interval '1 microsecond', 'YYYY-MM-DD') as "endDate",
+      case when ${isAllDay} then null else to_char(o.starts_at, 'HH24:MI') end as "startTime",
+      case when ${isAllDay} then null else to_char(o.ends_at, 'HH24:MI') end as "endTime",
+      ${isAllDay} as "allDay",
+      o.reason,
+      o.status,
+      (o.status = 'active' and o.ends_at > localtimestamp) as "canCancel",
+      json_build_object('name', declarer.name, 'role', declarer.role) as "declaredBy",
+      o.created_at as "declaredAt",
+      case when canceller.id is null then null
+        else json_build_object('name', canceller.name, 'role', canceller.role) end as "cancelledBy",
+      o.cancelled_at as "cancelledAt"
+    from time_off o
+    join users declarer on declarer.id = o.created_by
+    left join users canceller on canceller.id = o.cancelled_by
+    where ${where}
+    order by o.starts_at, o.id
+  `;
+}
+
+/** Khoảng còn hiệu lực chưa kết thúc hoặc kết thúc sau `from`; khoảng đã hủy thì phải có phần chung với from–to. */
+async function listTimeOff(doctorId, { from, to }) {
+  return query(
+    timeOffSelect(`o.doctor_id = $1 and case o.status
+      when 'active' then o.ends_at > least($2::date::timestamp, localtimestamp)
+      else o.ends_at > $2::date and o.starts_at < $3::date + 1 end`),
+    [doctorId, from, to],
+  );
+}
+
+async function findTimeOff(id, client = pool) {
+  const result = await client.query(timeOffSelect("o.id = $1"), [id]);
+  return result.rows[0] || null;
+}
+
+async function findTimeOffOwner(id) {
+  const rows = await query('select doctor_id as "doctorId" from time_off where id = $1', [id]);
+  return rows[0] ? rows[0].doctorId : null;
+}
+
+/** Bỏ trống hai giờ nghĩa là nghỉ trọn ngày. Trả mã mới, hoặc null khi khoảng nghỉ đã trôi qua hoàn toàn. */
+async function insertTimeOff(client, { doctorId, startDate, endDate, startTime, endTime, reason, createdBy }) {
+  const result = await client.query(
+    `with period as (
+       select $2::date + coalesce($4::time, '00:00') as starts_at,
+              coalesce($3::date + $5::time, ($3::date + 1)::timestamp) as ends_at
+     )
+     insert into time_off (doctor_id, starts_at, ends_at, reason, created_by)
+     select $1, starts_at, ends_at, $6, $7 from period where ends_at > localtimestamp
+     returning id`,
+    [doctorId, startDate, endDate, startTime, endTime, reason, createdBy],
+  );
+  return result.rows[0] ? result.rows[0].id : null;
+}
+
+/** Một câu cập nhật có điều kiện, nên người hủy luôn là người của lần hủy thành công (DA-BR-22). */
+async function cancelTimeOff({ id, doctorId, cancelledBy }) {
+  const rows = await query(
+    `update time_off set status = 'cancelled', cancelled_by = $3, cancelled_at = now()
+     where id = $1 and doctor_id = $2 and status = 'active' and ends_at > localtimestamp
+     returning id`,
+    [id, doctorId, cancelledBy],
+  );
+  return rows.length > 0;
+}
+
+/** Lịch hẹn đang hoạt động nằm trong đúng khoảng nghỉ này. */
+async function listAppointmentsInTimeOff(client, timeOffId) {
+  const result = await client.query(
+    `select a.id as "appointmentId", a.status, p.name as "patientName", p.phone as "patientPhone",
+       to_char(s.date, 'YYYY-MM-DD') as date,
+       to_char(s.start_time, 'HH24:MI') as "startTime",
+       to_char(s.end_time, 'HH24:MI') as "endTime"
+     from appointments a
+     join patients p on p.id = a.patient_id
+     join slots s on s.id = a.slot_id
+     join time_off o on o.id = $1 and ${overlapsTimeOff("s")}
+     where a.status in ('booked', 'confirmed')
+     order by s.date, s.start_time, a.id`,
+    [timeOffId],
+  );
+  return result.rows;
+}
+
 module.exports = {
   currentDate,
   findDoctor,
@@ -150,4 +244,10 @@ module.exports = {
   replaceShift,
   deleteShift,
   insertPlannedSlots,
+  listTimeOff,
+  findTimeOff,
+  findTimeOffOwner,
+  insertTimeOff,
+  cancelTimeOff,
+  listAppointmentsInTimeOff,
 };

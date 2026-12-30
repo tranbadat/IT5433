@@ -1,5 +1,5 @@
 const { query } = require("../db/pool");
-const { blockedByTimeOff } = require("./timeOffSql");
+const { blockedByTimeOff, bookable } = require("./timeOffSql");
 
 function slotSelect(where = "") {
   return `
@@ -24,7 +24,7 @@ function slotSelect(where = "") {
 }
 
 async function listAvailable() {
-  return query(slotSelect("where s.status = 'available' and s.date >= current_date"));
+  return query(slotSelect(`where ${bookable("s")}`));
 }
 
 async function listAllUpcoming({ date } = {}) {
@@ -39,7 +39,7 @@ async function listAllUpcoming({ date } = {}) {
 
 async function listAvailableByDoctor(doctorId, date) {
   const params = [doctorId];
-  let where = "where s.doctor_id = $1 and s.status = 'available' and s.date >= current_date";
+  let where = `where s.doctor_id = $1 and ${bookable("s")}`;
   if (date) {
     params.push(date);
     where += ` and s.date = $${params.length}`;

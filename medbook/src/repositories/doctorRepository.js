@@ -1,4 +1,5 @@
 const { query } = require("../db/pool");
+const { bookable } = require("./timeOffSql");
 
 async function listSpecializations() {
   return query("select id, name from specializations order by name");
@@ -19,7 +20,7 @@ async function searchDoctors({ specializationId, q }) {
   return query(
     `
       select d.id, d.name, d.title, d.room, sp.id as "specializationId", sp.name as specialization,
-        count(s.id) filter (where s.status = 'available' and s.date >= current_date) as "availableSlots"
+        count(s.id) filter (where ${bookable("s")}) as "availableSlots"
       from doctors d
       join specializations sp on sp.id = d.specialization_id
       left join slots s on s.doctor_id = d.id
