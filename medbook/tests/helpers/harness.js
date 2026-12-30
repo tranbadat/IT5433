@@ -29,7 +29,7 @@ function useServer() {
   test.before(async () => {
     await pool.query("drop schema if exists public cascade; create schema public;");
     await migrateAndSeed({ reset: true });
-    server = app.listen(0);
+    server = app.listen(0, "127.0.0.1");
     await new Promise((resolve) => server.once("listening", resolve));
     baseUrl = `http://127.0.0.1:${server.address().port}`;
   });
