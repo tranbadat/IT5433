@@ -47,14 +47,15 @@ async function listAvailableByDoctor(doctorId, date) {
   return query(slotSelect(where), params);
 }
 
-async function createSlot({ doctorId, date, startTime, endTime, status = "available" }) {
-  const rows = await query(
+/** Trả mã khung giờ; đọc chi tiết bằng findDetailedById sau khi commit. */
+async function createSlot(client, { doctorId, date, startTime, endTime, status = "available" }) {
+  const result = await client.query(
     `insert into slots (doctor_id, date, start_time, end_time, status)
      values ($1, $2, $3, $4, $5)
      returning id`,
     [doctorId, date, startTime, endTime, status],
   );
-  return findDetailedById(rows[0].id);
+  return result.rows[0].id;
 }
 
 async function findDetailedById(id) {
@@ -83,8 +84,9 @@ async function updateStatus(client, slotId, status) {
   await client.query("update slots set status = $2 where id = $1", [slotId, status]);
 }
 
-async function updateSlot({ id, startTime, endTime, status }) {
-  const rows = await query(
+/** Trả false khi không có khung giờ này. */
+async function updateSlot(client, { id, startTime, endTime, status }) {
+  const result = await client.query(
     `update slots
      set
        start_time = coalesce($2, start_time),
@@ -94,7 +96,7 @@ async function updateSlot({ id, startTime, endTime, status }) {
      returning id`,
     [id, startTime || null, endTime || null, status || null],
   );
-  return rows[0] ? findDetailedById(rows[0].id) : null;
+  return result.rows.length > 0;
 }
 
 module.exports = {

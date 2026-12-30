@@ -1,5 +1,6 @@
 const { withTransaction } = require("../db/pool");
 const availabilityRepository = require("../repositories/availabilityRepository");
+const offerRepository = require("../repositories/offerRepository");
 const doctorRepository = require("../repositories/doctorRepository");
 const { parseId } = require("../utils/validate");
 const { parseTime, parseDate, addDays, daysBetween, isoWeekday, toMinutes, planSlots } = require("../utils/schedule");
@@ -237,6 +238,7 @@ async function declareTimeOff({ user, input }) {
       // Người khai luôn là tài khoản đang đăng nhập, không đọc từ body (DA-BR-22).
       const id = await availabilityRepository.insertTimeOff(client, { ...period, doctorId, createdBy: user.id });
       if (id === null) throw httpError(400, "Khoảng nghỉ đã trôi qua");
+      await offerRepository.supersedeBlockedByTimeOff(client, doctorId);
       const affected = await availabilityRepository.listAppointmentsInTimeOff(client, id);
       return {
         timeOff: await availabilityRepository.findTimeOff(id, client),

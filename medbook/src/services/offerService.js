@@ -1,5 +1,6 @@
 const { getClient } = require("../db/pool");
 const offerRepository = require("../repositories/offerRepository");
+const doctorRepository = require("../repositories/doctorRepository");
 const slotRepository = require("../repositories/slotRepository");
 const appointmentRepository = require("../repositories/appointmentRepository");
 const waitlistRepository = require("../repositories/waitlistRepository");
@@ -15,8 +16,10 @@ async function triggerForSlot(slotId) {
   const client = await getClient();
   try {
     await client.query("begin");
+    // Khóa bác sĩ trước khung giờ; không mời ai vào khung giờ bác sĩ nghỉ (DA-R-04, DA-BR-13).
+    await doctorRepository.lockBySlot(client, slotId);
     const locked = await slotRepository.findForUpdate(client, slotId);
-    if (!locked || locked.status !== "available") {
+    if (!locked || locked.status !== "available" || (await slotRepository.isBlockedByTimeOff(client, slotId))) {
       await client.query("rollback");
       return null;
     }
@@ -61,6 +64,19 @@ async function loadOwnedOffer(client, offerId, patientId) {
   return offer;
 }
 
+// Ghi nhận đồng ý trong giao dịch của người gọi: giữ khung giờ, tạo lịch hẹn, đóng đề xuất và mục chờ.
+async function bookOfferedSlot(client, offer) {
+  await slotRepository.updateStatus(client, offer.slot_id, "booked");
+  const appointment = await appointmentRepository.create(client, {
+    patientId: offer.patient_id,
+    slotId: offer.slot_id,
+    type: "in_person",
+  });
+  await offerRepository.updateStatus(client, offer.id, "accepted");
+  await waitlistRepository.markFulfilled(client, offer.waitlist_entry_id);
+  return appointment.id;
+}
+
 // Bệnh nhân đồng ý đề xuất (FR-011…013, FR-018, OF-BR-04). Không gọi appointmentService (Nguyên tắc III).
 async function acceptOffer({ offerId, patientId }) {
   const id = toInt(offerId);
@@ -70,13 +86,16 @@ async function acceptOffer({ offerId, patientId }) {
   let clashSlotId = null;
   try {
     await client.query("begin");
+    // Bác sĩ phải được khóa trước đề xuất, nếu không sẽ bế tắc với luồng khai nghỉ (DA-R-04).
+    await doctorRepository.lockBySlot(client, await offerRepository.findSlotId(client, id));
     const offer = await loadOwnedOffer(client, id, patientId);
     if (offer.status !== "pending" || !offer.in_time) {
       throw httpError(409, "Đề xuất đã hết hạn hoặc không còn hiệu lực");
     }
 
     const slot = await slotRepository.findForUpdate(client, offer.slot_id);
-    if (!slot || slot.status !== "available") {
+    const isBlocked = await slotRepository.isBlockedByTimeOff(client, offer.slot_id);
+    if (!slot || slot.status !== "available" || isBlocked) {
       await offerRepository.updateStatus(client, id, "superseded");
       supersededSlot = true;
     } else if (await offerRepository.hasClashingAppointment(client, patientId, offer.slot_id)) {
@@ -84,15 +103,7 @@ async function acceptOffer({ offerId, patientId }) {
       await offerRepository.updateStatus(client, id, "superseded");
       clashSlotId = offer.slot_id;
     } else {
-      await slotRepository.updateStatus(client, offer.slot_id, "booked");
-      const appointment = await appointmentRepository.create(client, {
-        patientId,
-        slotId: offer.slot_id,
-        type: "in_person",
-      });
-      await offerRepository.updateStatus(client, id, "accepted");
-      await waitlistRepository.markFulfilled(client, offer.waitlist_entry_id);
-      appointmentId = appointment.id;
+      appointmentId = await bookOfferedSlot(client, offer);
     }
     await client.query("commit");
   } catch (error) {

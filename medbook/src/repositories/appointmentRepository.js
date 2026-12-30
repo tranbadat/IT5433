@@ -70,13 +70,13 @@ async function updateStatus(client, id, status) {
   await client.query("update appointments set status = $2 where id = $1", [id, status]);
 }
 
-async function countActiveBySlot(slotId) {
-  const rows = await query(
+async function countActiveBySlot(client, slotId) {
+  const result = await client.query(
     `select count(*)::int as count from appointments
      where slot_id = $1 and status in ('booked', 'confirmed')`,
     [slotId],
   );
-  return rows[0].count;
+  return result.rows[0].count;
 }
 
 async function confirmBooked(id) {

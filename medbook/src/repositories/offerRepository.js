@@ -1,4 +1,5 @@
 const { query } = require("../db/pool");
+const { blockedByTimeOff } = require("./timeOffSql");
 
 function offerSelect(where = "") {
   return `
@@ -49,12 +50,40 @@ async function listForStaff({ slotId, status }) {
 }
 
 // Cập nhật có điều kiện, không đọc-rồi-ghi (Nguyên tắc V); trả về slot của các offer vừa hết hạn.
+// Khóa theo id tăng dần, cùng thứ tự với supersedeBlockedByTimeOff, để hai luồng không chờ chéo nhau (DA-R-05).
 async function findAndExpirePending() {
   return query(
     `update appointment_offers set status = 'expired'
-     where status = 'pending' and expires_at <= now()
+     where id in (
+       select id from appointment_offers
+       where status = 'pending' and expires_at <= now()
+       order by id for update
+     )
      returning slot_id as "slotId"`,
   );
+}
+
+/**
+ * Đóng đề xuất còn hạn trên các khung giờ đang bị khóa do nghỉ của một bác sĩ (DA-BR-14).
+ * Đề xuất đã quá hạn để lại cho bộ quét ghi là 'expired', nhờ đó bệnh nhân không bị mời lại đúng khung đó.
+ */
+async function supersedeBlockedByTimeOff(client, doctorId) {
+  await client.query(
+    `update appointment_offers set status = 'superseded'
+     where id in (
+       select f.id from appointment_offers f join slots s on s.id = f.slot_id
+       where s.doctor_id = $1 and f.status = 'pending' and f.expires_at > now()
+         and ${blockedByTimeOff("s")}
+       order by f.id for update of f
+     )`,
+    [doctorId],
+  );
+}
+
+/** Đọc không khóa để biết khung giờ của đề xuất; slot_id không bao giờ đổi sau khi tạo. */
+async function findSlotId(client, offerId) {
+  const result = await client.query('select slot_id as "slotId" from appointment_offers where id = $1', [offerId]);
+  return result.rows[0] ? result.rows[0].slotId : null;
 }
 
 async function create(client, { slotId, waitlistEntryId, patientId, ttlMinutes }) {
@@ -170,6 +199,8 @@ module.exports = {
   listByPatientId,
   listForStaff,
   findAndExpirePending,
+  supersedeBlockedByTimeOff,
+  findSlotId,
   create,
   findForUpdate,
   updateStatus,
