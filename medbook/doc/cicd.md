@@ -44,9 +44,10 @@ Mọi push (mọi nhánh) và mọi Pull Request chạy lại **toàn bộ** cá
 | Install | mọi job | Kiểm tra dependency | `npm ci` thành công |
 | Lint | `static` | Bắt lỗi style/cú pháp cơ bản | `npm run lint` không lỗi |
 | Truy vết | `static` | Chức năng cũ được test **đủ** | `npm run test:trace`: mọi `HT-AC-*`/`HT-BR-*` có test; không `.skip/.only/.todo`; không test hồi quy nào bị xóa/đổi tên so với `tests/regression/manifest.json` |
-| Migration smoke | `regression-api` | Database khởi tạo được | `db:migrate` + `db:seed` thành công |
-| Hồi quy API | `regression-api` | Chức năng cũ vẫn **đúng** | `npm run test:coverage` — 14 test gốc + 107 test `tests/regression/` + 33 test danh sách chờ (`tests/waitlist.test.js`) đều xanh |
-| Hồi quy giao diện | `regression-e2e` | Giao diện cũ vẫn đúng | `npm run test:e2e` (Playwright, Chromium) xanh |
+| Truy vết F04 | `static` | Lịch bác sĩ được test **đủ** | Cũng trong `npm run test:trace`, chạy sau cổng trên: mọi `DA-AC-*`/`DA-BR-*` của `specs/002-doctor-availability/spec.md` có test; không `.skip/.only/.todo/.fixme` (`scripts/check-availability-trace.js`) |
+| Migration smoke | `regression-api` | Database khởi tạo được, chạy lại không lỗi | `db:migrate` + `db:seed` thành công **hai lần liên tiếp** |
+| Hồi quy API | `regression-api` | Chức năng cũ vẫn **đúng** | `npm run test:coverage` — 14 test gốc + 107 test `tests/regression/` + 33 test danh sách chờ (`tests/waitlist.test.js`) + 164 test lịch bác sĩ (`tests/availability/`) đều xanh |
+| Hồi quy giao diện | `regression-e2e` | Giao diện cũ vẫn đúng | `npm run test:e2e` (Playwright, Chromium) xanh — 34 test giao diện cũ + 18 test màn hình lịch bác sĩ |
 | App smoke | `docker-smoke` | App start được trong Docker | `/health` trả 200 |
 
 ## 5. Biến môi trường demo
@@ -76,9 +77,9 @@ static (lint + truy vết) ──┬── regression-api   (PostgreSQL 16 servi
 
 - Kích hoạt: `push` mọi nhánh, `pull_request`, `workflow_dispatch` (bấm tay), `schedule` hằng đêm 02:00 giờ VN (bắt lỗi phụ thuộc ngày vì seed dùng `current_date`).
 - `concurrency` hủy lần chạy cũ của cùng nhánh khi có commit mới.
-- Artifact: `traceability` (ma trận AC/BR ↔ test), `playwright-report` (khi E2E đỏ — mở trace để xem từng bước).
+- Artifact: `traceability` (hai ma trận AC/BR ↔ test: `traceability.md` của chức năng cũ, `traceability-availability.md` của F04), `playwright-report` (khi E2E đỏ — mở trace để xem từng bước).
 - Ma trận truy vết cũng được in vào **Job summary** của lần chạy.
-- Repo này có gốc git là thư mục cha của `medbook/`, nên GitHub chạy bản ở gốc: `.github/workflows/medbook-ci.yml` (cùng nội dung, `working-directory: medbook`). Bản `medbook/.github/workflows/ci.yml` chỉ chạy khi tách `medbook/` thành repo riêng.
+- Repo này có gốc git là thư mục cha của `medbook/`, nên GitHub chạy bản ở gốc: `.github/workflows/medbook-ci.yml` (cùng nội dung, `working-directory: medbook`) — sửa một bản thì phải sửa cả bản kia. Bản `medbook/.github/workflows/ci.yml` chỉ chạy khi tách `medbook/` thành repo riêng.
 
 ### 6.1 Chặn từ máy cá nhân — hook pre-push
 
@@ -123,5 +124,5 @@ Không cần cloud hosting cho mục tiêu bài học.
 - `.env.example` không chứa secret thật.
 - `docker compose up --build` chạy được.
 - `npm test`, `npm run test:e2e`, `npm run test:trace` đều xanh (chức năng cũ không hồi quy).
-- UI thao tác được đủ 3 luồng: đặt lịch, xác nhận lịch, quản lý slot.
+- UI thao tác được đủ 4 luồng: đặt lịch, xác nhận lịch, quản lý slot, khai lịch và khoảng nghỉ của bác sĩ.
 - Tài liệu ghi rõ auth là demo auth, không phải production auth.

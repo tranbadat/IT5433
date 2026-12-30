@@ -14,17 +14,18 @@ Xem thêm:
 
 ## 1. Bức tranh tổng thể
 
-MedBook có **6 bảng**. Có thể chia thành 3 nhóm:
+MedBook có **11 bảng**. Tài liệu này mô tả 9 bảng; hai bảng của danh sách chờ (`waitlist_entries`, `appointment_offers`) nằm ở [data-model của đặc tả 001](../specs/001-waitlist-management/data-model.md). Có thể chia thành 4 nhóm:
 
 | Nhóm | Bảng | Bản chất |
 | --- | --- | --- |
 | **Danh mục** (ít thay đổi) | `specializations`, `doctors` | Dữ liệu tham chiếu, bệnh viện khai báo một lần |
 | **Con người** | `patients`, `users` | Ai là ai, ai đăng nhập được |
-| **Nghiệp vụ** (thay đổi liên tục) | `slots`, `appointments` | Trái tim của app - lịch làm việc và lịch hẹn |
+| **Nghiệp vụ** (thay đổi liên tục) | `slots`, `appointments` | Trái tim của app - khung giờ khám và lịch hẹn |
+| **Lịch bác sĩ** | `work_shifts`, `shift_breaks`, `time_off` | Ca hằng tuần, giờ nghỉ giữa ca và khoảng nghỉ của từng bác sĩ |
 
 Cách hiểu nhanh nhất bằng một câu:
 
-> Một **bác sĩ** thuộc một **chuyên khoa**, mở ra nhiều **slot** (khung giờ trống). Một **bệnh nhân** đặt một **appointment** vào một slot. **User** là tài khoản đăng nhập, có thể là bệnh nhân hoặc nhân viên.
+> Một **bác sĩ** thuộc một **chuyên khoa**, mở ra nhiều **slot** (khung giờ trống). Một **bệnh nhân** đặt một **appointment** vào một slot. **User** là tài khoản đăng nhập, có thể là bệnh nhân, nhân viên hoặc bác sĩ. Bác sĩ khai **ca làm việc** hằng tuần để mở slot hàng loạt, và khai **khoảng nghỉ** để khóa slot.
 
 ---
 
@@ -36,7 +37,12 @@ erDiagram
     DOCTORS         ||--o{ SLOTS : "một bác sĩ mở nhiều khung giờ"
     SLOTS           ||--o{ APPOINTMENTS : "một khung giờ có tối đa 1 lịch đang hoạt động"
     PATIENTS        ||--o{ APPOINTMENTS : "một bệnh nhân có nhiều lịch hẹn"
-    PATIENTS        ||--o| USERS : "bệnh nhân có 1 tài khoản; nhân viên không có hồ sơ bệnh nhân"
+    PATIENTS        ||--o| USERS : "bệnh nhân có 1 tài khoản; nhân viên và bác sĩ không có hồ sơ bệnh nhân"
+    DOCTORS         ||--o{ USERS : "tài khoản đăng nhập của bác sĩ"
+    DOCTORS         ||--o{ WORK_SHIFTS : "ca làm việc lặp lại hằng tuần"
+    WORK_SHIFTS     ||--o{ SHIFT_BREAKS : "giờ nghỉ giữa ca"
+    DOCTORS         ||--o{ TIME_OFF : "khoảng nghỉ theo ngày cụ thể"
+    USERS           ||--o{ TIME_OFF : "người khai, người hủy"
 
     SPECIALIZATIONS {
         serial  id PK
@@ -71,8 +77,9 @@ erDiagram
         varchar name
         varchar email UK
         varchar demo_password "PLAINTEXT - chỉ dùng cho demo"
-        varchar role "patient | staff"
-        int     patient_id FK "NULL nếu là nhân viên"
+        varchar role "patient | staff | doctor"
+        int     patient_id FK "chỉ có ở bệnh nhân"
+        int     doctor_id FK "chỉ có ở bác sĩ"
     }
 
     APPOINTMENTS {
@@ -83,9 +90,40 @@ erDiagram
         varchar     type "in_person | online"
         timestamptz created_at
     }
+
+    WORK_SHIFTS {
+        serial   id PK
+        int      doctor_id FK
+        smallint weekday "1 = thứ Hai ... 7 = Chủ nhật"
+        time     start_time
+        time     end_time
+        int      slot_minutes "độ dài một lượt khám"
+    }
+
+    SHIFT_BREAKS {
+        serial  id PK
+        int     shift_id FK
+        time    start_time
+        time    end_time
+    }
+
+    TIME_OFF {
+        serial      id PK
+        int         doctor_id FK
+        timestamp   starts_at
+        timestamp   ends_at
+        varchar     reason
+        varchar     status "active | cancelled"
+        int         created_by FK "người khai"
+        timestamptz created_at
+        int         cancelled_by FK "người hủy"
+        timestamptz cancelled_at
+    }
 ```
 
-### Ba quan hệ dễ nhầm, giải thích kỹ
+`TIME_OFF` và `SLOTS` **không** nối với nhau bằng khóa ngoại. Slot có bị khóa do nghỉ hay không được tính lúc đọc - xem mục 5.2.
+
+### Các quan hệ dễ nhầm, giải thích kỹ
 
 **a) `users` và `patients` là hai bảng khác nhau**
 
@@ -96,12 +134,13 @@ Nhiều người tưởng đây là một. Không phải:
 
 Vì sao tách? Vì nhân viên bệnh viện *có tài khoản* nhưng *không phải bệnh nhân*. Cột `users.patient_id` vì thế **được phép NULL**:
 
-| User | `role` | `patient_id` | Ý nghĩa |
-| --- | --- | --- | --- |
-| Nguyễn Minh An | `patient` | `1` | Trỏ tới hồ sơ bệnh nhân số 1 |
-| Điều phối viên Mai | `staff` | `NULL` | Nhân viên, không có hồ sơ bệnh nhân |
+| User | `role` | `patient_id` | `doctor_id` | Ý nghĩa |
+| --- | --- | --- | --- | --- |
+| Nguyễn Minh An | `patient` | `1` | `NULL` | Trỏ tới hồ sơ bệnh nhân số 1 |
+| Điều phối viên Mai | `staff` | `NULL` | `NULL` | Nhân viên, không có hồ sơ bệnh nhân |
+| BS. Phạm Mạnh Hùng | `doctor` | `NULL` | `1` | Trỏ tới bác sĩ số 1 |
 
-Hệ quả trong code: mọi API dành cho bệnh nhân đều dùng `req.user.patientId`, còn API cho nhân viên thì không bao giờ đụng tới nó.
+Hệ quả trong code: mọi API dành cho bệnh nhân đều dùng `req.user.patientId`, còn API cho nhân viên thì không bao giờ đụng tới nó. Bác sĩ dùng `req.user.doctorId`; khóa này không có ở hai vai trò kia.
 
 **b) `appointments` trỏ tới `slot`, không trỏ trực tiếp tới `doctor`**
 
@@ -145,13 +184,14 @@ Bảng đơn giản nhất. Trong hệ thống thật sẽ còn ngày sinh, gi�
 | `name` | `varchar(150)` | Không | - | | Tên hiển thị trên giao diện |
 | `email` | `varchar(150)` | Không | - | UK | Dùng để đăng nhập. Không cho phép trùng |
 | `demo_password` | `varchar(80)` | Không | `'demo123'` | | **Mật khẩu lưu dạng chữ thường, không mã hóa.** Chỉ chấp nhận được vì đây là demo - xem [ADR-002](./adr/002-demo-auth.md) |
-| `role` | `varchar(20)` | Không | - | | Vai trò. Chỉ nhận `patient` hoặc `staff` |
-| `patient_id` | `integer` | **Có** | `NULL` | FK → `patients.id` | Hồ sơ bệnh nhân tương ứng. NULL với nhân viên |
+| `role` | `varchar(20)` | Không | - | | Vai trò. Chỉ nhận `patient`, `staff` hoặc `doctor` |
+| `patient_id` | `integer` | **Có** | `NULL` | FK → `patients.id` | Hồ sơ bệnh nhân tương ứng. NULL với nhân viên và bác sĩ |
+| `doctor_id` | `integer` | **Có** | `NULL` | FK → `doctors.id` | Bác sĩ của tài khoản. Bắt buộc khi `role = 'doctor'` |
 
 **Ràng buộc:**
 
 ```sql
-CHECK (role IN ('patient', 'staff'))
+CHECK (role IN ('patient', 'staff') OR (role = 'doctor' AND doctor_id IS NOT NULL))   -- users_role_check
 UNIQUE (email)
 ```
 
@@ -181,11 +221,11 @@ Bảng tra cứu thuần túy. Dùng để lọc bác sĩ trên giao diện bệ
 
 **Điểm cần biết:** một bác sĩ chỉ thuộc **một** chuyên khoa. Thực tế bác sĩ có thể đa khoa, nhưng demo giữ đơn giản.
 
-Bác sĩ **không có tài khoản đăng nhập** trong phiên bản này - họ là dữ liệu, không phải người dùng.
+Tài khoản đăng nhập của bác sĩ nằm ở bảng `users`, nối về đây qua `users.doctor_id`. Dòng `doctors` còn là **điểm hẹn khóa** giữa người đặt lịch và người đổi lịch bác sĩ - xem [ADR-008](./adr/008-time-off-derived-lock.md).
 
 ### 3.5. Bảng `slots` - Khung giờ khám
 
-Đây là bảng "lịch làm việc": mỗi dòng là một ô thời gian mà bác sĩ có thể tiếp một bệnh nhân.
+Mỗi dòng là một ô thời gian mà bác sĩ có thể tiếp một bệnh nhân. Slot do nhân viên thêm từng cái, hoặc được mở hàng loạt từ ca làm việc (mục 3.7).
 
 | Cột | Kiểu | NULL? | Mặc định | Khóa | Ý nghĩa |
 | --- | --- | --- | --- | --- | --- |
@@ -206,7 +246,7 @@ CHECK (status IN ('available', 'booked'))
 
 Vì hầu hết truy vấn của app là "lấy slot theo ngày" (`WHERE s.date = $1`). Tách ra thì câu SQL đọc dễ và so sánh trực tiếp với chuỗi `YYYY-MM-DD` từ input `<input type="date">` của giao diện. Đổi lại, phải tự lo múi giờ - demo mặc định coi mọi thứ là giờ địa phương của server.
 
-**Cảnh báo:** cột `status` là dữ liệu *có thể suy ra được* từ bảng `appointments`. Đây là chủ ý (để truy vấn nhanh) nhưng có rủi ro lệch dữ liệu - xem [ADR-003](./adr/003-slot-status-denormalized.md).
+**Cảnh báo:** cột `status` là dữ liệu *có thể suy ra được* từ bảng `appointments`. Đây là chủ ý (để truy vấn nhanh) nhưng có rủi ro lệch dữ liệu - xem [ADR-003](./adr/003-slot-status-denormalized.md). Cột này cũng **không** cho biết bác sĩ có nghỉ hay không: slot `available` vẫn có thể đang bị khóa do nghỉ (mục 5.2).
 
 ### 3.6. Bảng `appointments` - Lịch hẹn
 
@@ -228,7 +268,54 @@ CHECK (status IN ('booked', 'confirmed', 'cancelled'))
 CHECK (type   IN ('in_person', 'online'))
 ```
 
-Cộng thêm một unique index đặc biệt, giải thích ngay dưới đây.
+Cộng thêm một unique index đặc biệt, giải thích ở mục 4.
+
+### 3.7. Bảng `work_shifts` - Ca làm việc hằng tuần
+
+Khuôn để mở slot hàng loạt: "thứ Hai nào cũng làm 08:00-12:00, mỗi lượt 30 phút".
+
+| Cột | Kiểu | NULL? | Mặc định | Khóa | Ý nghĩa |
+| --- | --- | --- | --- | --- | --- |
+| `id` | `serial` | Không | tự tăng | PK | Mã ca |
+| `doctor_id` | `integer` | Không | - | FK → `doctors.id` | Ca của bác sĩ nào |
+| `weekday` | `smallint` | Không | - | | Thứ trong tuần: `1` = thứ Hai … `7` = Chủ nhật |
+| `start_time` | `time` | Không | - | | Giờ bắt đầu ca |
+| `end_time` | `time` | Không | - | | Giờ kết thúc ca, sau giờ bắt đầu |
+| `slot_minutes` | `integer` | Không | `30` | | Độ dài một lượt khám, 10-120 phút và không dài hơn ca |
+
+Ca là **khuôn**, không phải bộ lọc đặt lịch: sửa hay xóa ca không đụng tới slot đã mở, và slot nằm ngoài ca vẫn đặt được.
+
+### 3.8. Bảng `shift_breaks` - Giờ nghỉ giữa ca
+
+| Cột | Kiểu | NULL? | Mặc định | Khóa | Ý nghĩa |
+| --- | --- | --- | --- | --- | --- |
+| `id` | `serial` | Không | tự tăng | PK | Mã giờ nghỉ |
+| `shift_id` | `integer` | Không | - | FK → `work_shifts.id`, `ON DELETE CASCADE` | Thuộc ca nào. Xóa ca là xóa luôn giờ nghỉ |
+| `start_time` | `time` | Không | - | | Giờ bắt đầu nghỉ |
+| `end_time` | `time` | Không | - | | Giờ kết thúc nghỉ, sau giờ bắt đầu |
+
+Quy tắc "giờ nghỉ nằm trọn trong ca" trải trên hai bảng nên do `availabilityService` kiểm, không có ràng buộc ở database.
+
+### 3.9. Bảng `time_off` - Khoảng nghỉ
+
+Nghỉ theo ngày cụ thể: trọn một hay nhiều ngày, hoặc vài giờ trong một ngày.
+
+| Cột | Kiểu | NULL? | Mặc định | Khóa | Ý nghĩa |
+| --- | --- | --- | --- | --- | --- |
+| `id` | `serial` | Không | tự tăng | PK | Mã khoảng nghỉ |
+| `doctor_id` | `integer` | Không | - | FK → `doctors.id` | Bác sĩ nào nghỉ |
+| `starts_at` | `timestamp` | Không | - | | Lúc bắt đầu nghỉ, tính cả thời điểm này |
+| `ends_at` | `timestamp` | Không | - | | Lúc hết nghỉ, **không** tính thời điểm này. Sau `starts_at` |
+| `reason` | `varchar(200)` | **Có** | `NULL` | | Lý do. Bác sĩ đồng nghiệp và bệnh nhân không thấy |
+| `status` | `varchar(20)` | Không | `'active'` | | `active` = còn hiệu lực, `cancelled` = đã hủy |
+| `created_by` | `integer` | Không | - | FK → `users.id` | Người khai, lấy từ tài khoản đang đăng nhập |
+| `created_at` | `timestamptz` | Không | `now()` | | Thời điểm khai |
+| `cancelled_by` | `integer` | **Có** | `NULL` | FK → `users.id` | Người hủy |
+| `cancelled_at` | `timestamptz` | **Có** | `NULL` | | Thời điểm hủy |
+
+Nghỉ trọn ngày được lưu từ `00:00` ngày đầu tới `00:00` của ngày **sau** ngày cuối. Nghỉ trọn ngày 04/01 là `2027-01-04 00:00` → `2027-01-05 00:00`.
+
+Ràng buộc `time_off_cancel_recorded` buộc người hủy và thời điểm hủy đi cùng trạng thái: `active` thì cả hai phải trống, `cancelled` thì cả hai phải có.
 
 ---
 
@@ -262,6 +349,18 @@ Vì kiểm tra trong code **có thể bị bỏ qua**: ai đó viết một scri
 
 Nguyên tắc: *quy tắc nghiệp vụ sống còn thì đặt ở cả code lẫn database.*
 
+### Các ràng buộc cùng kiểu của lịch bác sĩ
+
+| Ràng buộc | Bảng | Bảo đảm |
+| --- | --- | --- |
+| `work_shifts_no_overlap` (exclusion) | `work_shifts` | Hai ca cùng thứ của một bác sĩ không chồng giờ. Chạm biên thì được |
+| `shift_breaks_no_overlap` (exclusion) | `shift_breaks` | Hai giờ nghỉ trong một ca không chồng nhau |
+| `one_active_time_off_per_period` (partial unique) | `time_off` | Không khai trùng khớp một khoảng nghỉ còn hiệu lực. Hủy rồi thì khai lại được |
+
+**Exclusion constraint** là "unique mở rộng": thay vì cấm hai dòng *bằng nhau*, nó cấm hai dòng *giao nhau*.
+
+Quy tắc "không đặt được lịch trong khoảng nghỉ" **không** có ràng buộc ở database vì trải trên ba bảng. Nó được giữ bằng khóa dòng `doctors` - xem [ADR-008](./adr/008-time-off-derived-lock.md).
+
 ---
 
 ## 5. Vòng đời dữ liệu (State Machine)
@@ -283,9 +382,9 @@ stateDiagram-v2
 
 | Từ | Sang | Ai được làm | API | Nếu vi phạm |
 | --- | --- | --- | --- | --- |
-| (mới) | `booked` | `patient` | `POST /api/appointments` | Slot không trống → `409` |
+| (mới) | `booked` | `patient` | `POST /api/appointments` | Slot không trống, hoặc bác sĩ nghỉ → `409` |
 | `booked` | `confirmed` | `staff` | `POST /api/appointments/:id/confirm` | - |
-| `booked` | `cancelled` | `patient` (lịch của mình), `staff` (mọi lịch) | `POST /api/appointments/:id/cancel` | Bệnh nhân hủy lịch người khác → `403` |
+| `booked` | `cancelled` | `patient` (lịch của mình), `staff` (mọi lịch) | `POST /api/appointments/:id/cancel` | Bệnh nhân hủy lịch người khác, hoặc bác sĩ hủy → `403` |
 | `confirmed` | `cancelled` | `patient` (lịch của mình), `staff` | `POST /api/appointments/:id/cancel` | - |
 | `confirmed` | `booked` | **Không ai** | - | Không có API |
 | `cancelled` | bất kỳ | **Không ai** | - | Hủy lần nữa → `409` "Lịch hẹn đã bị hủy"<br/>Xác nhận lịch đã hủy → `409` |
@@ -306,12 +405,13 @@ stateDiagram-v2
 ```mermaid
 stateDiagram-v2
     [*] --> available : Nhân viên tạo slot<br/>POST /api/slots
+    [*] --> available : Mở khung giờ từ ca làm việc<br/>POST /api/availability/slots
 
     available --> booked : Bệnh nhân đặt lịch (tự động)
     available --> booked : Nhân viên bấm "Đánh dấu bận"<br/>PUT /api/slots/:id
 
     booked --> available : Lịch hẹn bị hủy (tự động)
-    booked --> available : Nhân viên bấm "Mở lại"<br/>PUT /api/slots/:id<br/>CHỈ KHI slot không còn lịch hẹn
+    booked --> available : Nhân viên bấm "Mở lại"<br/>PUT /api/slots/:id<br/>CHỈ KHI slot không còn lịch hẹn<br/>và bác sĩ không nghỉ
 ```
 
 **Điểm mấu chốt: slot đổi trạng thái theo HAI con đường**
@@ -329,16 +429,49 @@ stateDiagram-v2
 
 ```js
 if (normalizedStatus === "available") {
-  const active = await appointmentRepository.countActiveBySlot(slotId);
+  const active = await appointmentRepository.countActiveBySlot(client, slotId);
   if (active > 0) throw httpError(409, "Không thể mở lại khung giờ đang có lịch hẹn");
 }
 ```
+
+(Rút gọn; mã thật gộp hai điều kiện và chạy trong transaction.)
 
 Muốn giải phóng slot, nhân viên phải **hủy lịch hẹn** - luồng hủy tự trả slot về `available`. Không còn đường tắt.
 
 Chiều ngược lại (`available` → `booked`) vẫn tự do, vì đó chính là cách chặn khung giờ khi bác sĩ bận.
 
 Chi tiết và các cách xử lý triệt để hơn: [ADR-003](./adr/003-slot-status-denormalized.md).
+
+**Khóa do nghỉ không phải một trạng thái của slot.** Khi bác sĩ khai nghỉ, không dòng `slots` nào bị sửa. Bệnh nhân thấy một slot khi nó thỏa **cả ba** điều kiện, viết một chỗ duy nhất trong `src/repositories/timeOffSql.js` (hàm `bookable`):
+
+1. `status = 'available'`;
+2. ngày khám từ hôm nay trở đi;
+3. không giao với khoảng nghỉ nào còn hiệu lực của bác sĩ đó.
+
+Lúc đặt lịch, service kiểm lại điều kiện 1 và 3 bên trong transaction.
+
+Nhờ vậy hủy lịch hay khởi động lại app không làm mất khóa, và hủy khoảng nghỉ là slot tự đặt lại được. Lý do chọn cách này: [ADR-008](./adr/008-time-off-derived-lock.md).
+
+Màn hình lịch bác sĩ hiện bốn tình trạng. Slot thuộc nhiều tình trạng thì lấy cái đứng trước:
+
+| Thứ tự | Tình trạng | Khi nào |
+| --- | --- | --- |
+| 1 | `booked` - Đã có lịch hẹn | Có lịch hẹn đang hoạt động, kể cả khi bác sĩ nghỉ |
+| 2 | `timeOff` - Khóa do nghỉ | Giao với khoảng nghỉ còn hiệu lực |
+| 3 | `blocked` - Bị chặn | Nhân viên đã "Đánh dấu bận" |
+| 4 | `available` - Còn trống | Còn lại |
+
+### 5.3. Vòng đời `time_off`
+
+```mermaid
+stateDiagram-v2
+    [*] --> active : Bác sĩ hoặc nhân viên khai nghỉ<br/>POST /api/availability/time-off
+    active --> cancelled : Hủy khi khoảng nghỉ chưa kết thúc<br/>POST /api/availability/time-off/:id/cancel
+    cancelled --> [*] : Trạng thái cuối
+```
+
+- Khai nghỉ được nhận cả khi trong khoảng đó đã có lịch hẹn. Lịch hẹn **giữ nguyên**, chỉ được liệt kê để nhân viên liên hệ bệnh nhân.
+- Khoảng nghỉ đã kết thúc vẫn là `active`, được giữ làm lịch sử và không hủy được nữa (`409`).
 
 ---
 
@@ -348,10 +481,12 @@ Chi tiết và các cách xử lý triệt để hơn: [ADR-003](./adr/003-slot-
 
 | Index | Bảng | Nguồn gốc |
 | --- | --- | --- |
-| Khóa chính (6 cái) | tất cả | PostgreSQL tự tạo cho `PRIMARY KEY` |
+| Khóa chính (mỗi bảng một cái) | tất cả | PostgreSQL tự tạo cho `PRIMARY KEY` |
 | `users_email_key` | `users` | PostgreSQL tự tạo cho `UNIQUE (email)` |
 | `specializations_name_key` | `specializations` | PostgreSQL tự tạo cho `UNIQUE (name)` |
 | `one_active_appointment_per_slot` | `appointments` | Tự khai báo - chống đặt trùng |
+| `work_shifts_no_overlap`, `shift_breaks_no_overlap` | `work_shifts`, `shift_breaks` | PostgreSQL tự tạo (GiST) cho exclusion constraint |
+| `one_active_time_off_per_period` | `time_off` | Tự khai báo - chống khai nghỉ trùng khớp |
 
 ### Còn thiếu
 
@@ -388,13 +523,14 @@ File `src/db/seed.js` chạy **tự động mỗi lần app khởi động** (đ
 | Bảng | Số dòng | Ghi chú |
 | --- | --- | --- |
 | `patients` | 5 | An, Linh, Huy, Nhi, Nam |
-| `users` | 8 | 5 bệnh nhân + 3 nhân viên. Mật khẩu đều là `demo123` |
+| `users` | 14 | 5 bệnh nhân + 3 nhân viên + 6 bác sĩ. Mật khẩu đều là `demo123` |
 | `specializations` | 5 | Tim mạch, Da liễu, Nhi khoa, Tai mũi họng, Cơ xương khớp |
 | `doctors` | 6 | |
 | `slots` | 12 | Rải trong hôm nay, ngày mai và ngày kia |
 | `appointments` | 2 | Một `booked` (slot #2), một `confirmed` (slot #7) |
+| `work_shifts`, `shift_breaks`, `time_off` | 0 | Cố ý để trống, người dùng tự khai |
 
-### Ba kỹ thuật đáng chú ý trong seed
+### Các kỹ thuật đáng chú ý trong seed
 
 **a) Ngày tương đối, không phải ngày cứng**
 
@@ -440,6 +576,10 @@ SELECT setval('patients_id_seq', COALESCE((SELECT MAX(id) FROM patients), 1));
 
 Vì seed chèn ID cứng (1, 2, 3...) nên bộ đếm tự tăng của PostgreSQL vẫn đang ở 1. Nếu không gọi `setval`, dòng tiếp theo do app tạo sẽ nhận `id = 1` và lỗi trùng khóa. Lệnh này đẩy bộ đếm lên bằng ID lớn nhất hiện có.
 
+**e) Tài khoản bác sĩ chỉ chèn khi chưa có**
+
+Sáu tài khoản bác sĩ không dùng ID cứng và không `DO UPDATE`: `seedDoctorAccounts()` chỉ chèn khi email chưa tồn tại. Nhờ vậy khởi động lại không ghi đè tài khoản đã sửa, và không giành ID với tài khoản người khác tạo trước đó. Vì thế đừng ghi cứng ID tài khoản bác sĩ; hãy đăng nhập để lấy.
+
 ### Xóa sạch và tạo lại
 
 ```bash
@@ -462,10 +602,10 @@ Liệt kê rõ ràng để không ai tưởng đây là thiếu sót do vô tìn
 | --- | --- | --- | --- |
 | 1 | **Mật khẩu lưu dạng chữ thường** | Lộ DB là lộ toàn bộ mật khẩu | Băm bằng `bcrypt` hoặc `argon2` |
 | 2 | **`slots.status` lưu trùng thông tin** | Đã chặn đường lệch nguy hiểm nhất (mở lại slot đang có lịch), nhưng vẫn còn hai nguồn sự thật | Bỏ cột, tính trạng thái bằng `LEFT JOIN`. Xem [ADR-003](./adr/003-slot-status-denormalized.md) |
-| 3 | **Không chặn slot chồng giờ** | Tạo được slot 08:00-09:00 và 08:30-09:30 cho cùng bác sĩ | Dùng `EXCLUDE USING gist` với kiểu `tsrange` |
+| 3 | **Không chặn slot chồng giờ** | Nhân viên thêm tay được slot 08:00-09:00 và 08:30-09:30 cho cùng bác sĩ. Mở khung giờ từ ca thì không: khung chồng bị bỏ qua | Dùng `EXCLUDE USING gist` với kiểu `tsrange` |
 | 4 | **Migration không có phiên bản** | Không rollback được, khó biết đã chạy tới đâu | Tách file `001_init.sql`, `002_...` + bảng `schema_migrations` |
 | 5 | **Không có `updated_at`** | Không biết dòng dữ liệu sửa lần cuối lúc nào | Thêm cột + trigger tự cập nhật |
-| 6 | **Không có nhật ký thao tác** | Không biết ai đã hủy lịch của bệnh nhân | Thêm bảng `appointment_events` ghi lại mọi lần đổi trạng thái |
+| 6 | **Không có nhật ký thao tác** | Không biết ai đã hủy lịch của bệnh nhân. Riêng khoảng nghỉ có ghi người khai và người hủy | Thêm bảng `appointment_events` ghi lại mọi lần đổi trạng thái |
 | 7 | **Không xử lý múi giờ** | `date` + `time` hiểu theo giờ server | Dùng `timestamptz` hoặc lưu kèm múi giờ của bệnh viện |
 | 8 | **Không xóa được dòng nào** | Không có API xóa slot hay bác sĩ | Thêm xóa mềm bằng cột `deleted_at` |
 | 9 | **Tạo slot không kiểm tra `end_time > start_time`** | Tạo được slot 09:00-08:00 | Thêm `CHECK (end_time > start_time)` |
@@ -477,7 +617,7 @@ Các mục 1, 2, 4 là **chủ ý** - đã ghi lại lý do trong thư mục [ad
 ## 9. Tra cứu nhanh: câu SQL hay dùng
 
 ```sql
--- Xem toàn cảnh: bác sĩ nào còn bao nhiêu slot trống
+-- Xem toàn cảnh: bác sĩ nào còn bao nhiêu slot trống (chưa trừ slot bị khóa do nghỉ)
 SELECT d.name, sp.name AS chuyen_khoa,
        COUNT(*) FILTER (WHERE s.status = 'available' AND s.date >= current_date) AS slot_trong
 FROM doctors d
@@ -505,6 +645,14 @@ JOIN slots    s ON s.id = a.slot_id
 JOIN doctors  d ON d.id = s.doctor_id
 WHERE s.date = current_date
 ORDER BY s.start_time;
+
+-- Khoảng nghỉ còn hiệu lực, kèm người khai
+SELECT d.name AS bac_si, t.starts_at, t.ends_at, t.reason, u.name AS nguoi_khai
+FROM time_off t
+JOIN doctors d ON d.id = t.doctor_id
+JOIN users   u ON u.id = t.created_by
+WHERE t.status = 'active' AND t.ends_at > localtimestamp
+ORDER BY t.starts_at;
 ```
 
 Câu thứ hai đặc biệt hữu ích - dùng nó để phát hiện vấn đề số 2 ở mục 8.

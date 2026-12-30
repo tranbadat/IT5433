@@ -4,16 +4,18 @@
 ## Tóm tắt
 
 Kho mã này là tài liệu thực hành cho khóa học *AI-Driven Software Development Lifecycle* (5 ngày).
-Nó gồm ba thành phần. (1) **MedBook**, một ứng dụng web đặt lịch khám bệnh viện viết bằng Node.js,
+Nó gồm bốn thành phần. (1) **MedBook**, một ứng dụng web đặt lịch khám bệnh viện viết bằng Node.js,
 Express và PostgreSQL. (2) Chức năng **quản lý linh hoạt danh sách chờ** (*waitlist*) được thêm vào
 MedBook theo phương pháp phát triển hướng đặc tả (*Spec-Driven Development*) với công cụ Spec-Kit
-và trợ lý Claude Code. (3) Bộ **kiểm thử hồi quy** bảo vệ các chức năng có sẵn khi thêm chức năng
-mới. Kho mã chứa đủ mã nguồn, bộ đặc tả và bộ kiểm thử để học viên làm lại
-toàn bộ quy trình. Ở trạng thái hiện tại, bộ kiểm thử gồm 154 test API và 34 test giao diện, phủ
-54/54 tiêu chí chấp nhận và 16/16 quy tắc nghiệp vụ của chức năng cũ.
+và trợ lý Claude Code. (3) Chức năng **quản lý lịch làm việc và thời gian nghỉ của bác sĩ** (F04,
+*doctor availability*), làm theo cùng phương pháp. (4) Bộ **kiểm thử hồi quy** bảo vệ các chức năng
+có sẵn khi thêm chức năng mới. Kho mã chứa đủ mã nguồn, bộ đặc tả và bộ kiểm thử để học viên làm lại
+toàn bộ quy trình. Ở trạng thái hiện tại, bộ kiểm thử gồm 318 test API và 52 test giao diện, phủ
+54/54 tiêu chí chấp nhận và 16/16 quy tắc nghiệp vụ của chức năng cũ, 74/74 tiêu chí và 26/26 quy
+tắc của chức năng lịch bác sĩ.
 
 **Từ khóa:** Spec-Driven Development, Spec-Kit, kiểm thử hồi quy, Human-AI collaboration,
-MedBook, waitlist.
+MedBook, waitlist, doctor availability.
 
 ---
 
@@ -45,12 +47,13 @@ xuất, và chuyển sang người kế tiếp khi bị từ chối hoặc hết
 | `server.js` | Điểm khởi động: middleware, router, xử lý lỗi, sweeper của danh sách chờ |
 | `src/` | Mã nguồn backend, chia ba tầng `routes/` → `services/` → `repositories/`, cùng `db/`, `middleware/`, `utils/` |
 | `public/` | Giao diện HTML/CSS/JavaScript thuần, không có bước build |
-| `context/` | Đầu vào của bài thực hành: mô tả hệ thống hiện có (`boi-canh-chung/`, 10 tài liệu) và yêu cầu thô của chức năng mới (`yeu-cau-chuc-nang-moi.md`) |
-| `specs/001-waitlist-management/` | Bộ đặc tả của chức năng danh sách chờ do Spec-Kit sinh (mục 5) |
+| `context/` | Đầu vào của bài thực hành: mô tả hệ thống hiện có (`boi-canh-chung/`, 10 tài liệu) và yêu cầu thô của các chức năng mới (`yeu-cau-chuc-nang-moi.md`, `yeu-cau-F04-doctor-availability.md`) |
+| `specs/001-waitlist-management/` | Bộ đặc tả của chức năng danh sách chờ do Spec-Kit sinh (mục 6) |
+| `specs/002-doctor-availability/` | Bộ đặc tả của chức năng lịch bác sĩ (mục 5) |
 | `.specify/`, `.claude/skills/` | Cấu hình Spec-Kit: constitution, mẫu tài liệu, script và 10 lệnh `/speckit-*` |
-| `tests/` | Kiểm thử: test gốc, test danh sách chờ, test hồi quy API, test giao diện E2E (mục 6) |
-| `scripts/` | `run-tests.js` (chạy test theo nhóm) và `check-traceability.js` (cổng truy vết) |
-| `doc/` | Tài liệu kỹ thuật: 7 ADR, luồng backend, mô hình dữ liệu, CI/CD, bảng test case |
+| `tests/` | Kiểm thử: test gốc, test danh sách chờ, test lịch bác sĩ, test hồi quy API, test giao diện E2E (mục 7) |
+| `scripts/` | `run-tests.js` (chạy test theo nhóm), `check-traceability.js` và `check-availability-trace.js` (hai cổng truy vết) |
+| `doc/` | Tài liệu kỹ thuật: 8 ADR, luồng backend, mô hình dữ liệu, CI/CD, bảng test case |
 | `.github/workflows/ci.yml`, `.githooks/` | CI khi tách `medbook/` thành repo riêng; hook chặn `git push` khi test đỏ |
 | `docker-compose.yml`, `Dockerfile` | Chạy ứng dụng và PostgreSQL bằng một lệnh |
 
@@ -94,7 +97,8 @@ unique index trong cơ sở dữ liệu là lớp phòng thủ cuối cùng ch�
 | Bệnh nhân | Đăng nhập; tìm bác sĩ theo tên hoặc chuyên khoa; xem khung giờ còn trống; đặt lịch trực tiếp hoặc online; xem và hủy lịch của mình |
 | Nhân viên | Xem lịch hẹn theo ngày; xác nhận hoặc hủy lịch; thêm khung giờ; chặn hoặc mở lại khung giờ |
 
-Dữ liệu mẫu gồm 5 tài khoản bệnh nhân và 3 tài khoản nhân viên, cùng một mật khẩu `demo123`.
+Dữ liệu mẫu gồm 5 tài khoản bệnh nhân và 3 tài khoản nhân viên, cùng một mật khẩu `demo123`. Chức năng
+lịch bác sĩ thêm 6 tài khoản bác sĩ (mục 5.2).
 
 ---
 
@@ -141,14 +145,62 @@ xuất hết hạn mỗi 30 giây. Phương án này được chọn trong 3 ph�
 
 ---
 
-## 5. Phương pháp: phát triển hướng đặc tả với Spec-Kit
+## 5. Chức năng quản lý lịch làm việc và thời gian nghỉ của bác sĩ
 
-### 5.1. Chuỗi lệnh
+### 5.1. Mô tả
 
-Chức năng danh sách chờ được xây dựng qua chuỗi lệnh Spec-Kit. Mỗi lệnh sinh ra một tài liệu để
+Bác sĩ khai ca làm việc lặp lại hằng tuần, kèm giờ nghỉ giữa ca, rồi mở khung giờ khám hàng loạt từ
+các ca đó thay vì thêm từng khung. Khi bác sĩ khai nghỉ trọn ngày hoặc vài giờ, mọi khung giờ giao
+với khoảng nghỉ không đặt được nữa. Lịch hẹn đã có trong khoảng nghỉ được giữ nguyên và liệt kê ra
+để nhân viên liên hệ bệnh nhân. Nhân viên làm thay được cho mọi bác sĩ; hệ thống ghi lại ai khai và
+ai hủy từng khoảng nghỉ. Bác sĩ xem được ca và khoảng nghỉ của đồng nghiệp, nhưng không thấy lý do.
+
+### 5.2. Tài khoản bác sĩ
+
+Mật khẩu chung `demo123`. Các email này được ghi ở màn hình đăng nhập, không nằm trong ô chọn nhanh.
+
+**Bảng 5.** Tài khoản bác sĩ mẫu.
+
+| Email | Bác sĩ | Chuyên khoa |
+| --- | --- | --- |
+| `hung.bs@medbook.local` | BS. Phạm Mạnh Hùng | Tim mạch |
+| `mai.bs@medbook.local` | BS. Nguyễn Thu Mai | Da liễu |
+| `quan.bs@medbook.local` | BS. Lê Minh Quân | Nhi khoa |
+| `tuan.bs@medbook.local` | BS. Hoàng Anh Tuấn | Tim mạch |
+| `ha.bs@medbook.local` | BS. Vũ Ngọc Hà | Tai mũi họng |
+| `bao.bs@medbook.local` | BS. Đặng Quốc Bảo | Cơ xương khớp |
+
+### 5.3. Thiết kế kỹ thuật
+
+Khung giờ bị khóa do nghỉ được **suy ra lúc đọc** bằng một biểu thức SQL dùng chung
+(`src/repositories/timeOffSql.js`), không ghi vào bảng khung giờ. Nhờ vậy hủy lịch hay khởi động lại
+ứng dụng không làm mất khóa. Người đặt lịch và người khai nghỉ được xếp hàng bằng khóa dòng bác sĩ
+(ADR-008). Chức năng thêm 3 bảng (`work_shifts`, `shift_breaks`, `time_off`), một cột
+`users.doctor_id` và 7 endpoint mới. Trong 16 endpoint cũ, chỉ hai endpoint tạo và sửa khung giờ của
+nhân viên có thêm một trường hợp lỗi 409, khi bác sĩ nghỉ trong khoảng giờ đó.
+
+**Bảng 6.** Endpoint mới, dùng cho bác sĩ và nhân viên.
+
+| Method | Đường dẫn | Chức năng |
+| --- | --- | --- |
+| GET | `/api/availability` | Xem ca, khoảng nghỉ, tình trạng khung giờ và lịch hẹn cần xử lý |
+| POST | `/api/availability/shifts` | Thêm ca hằng tuần |
+| PUT | `/api/availability/shifts/:id` | Sửa ca, gồm cả giờ nghỉ giữa ca |
+| DELETE | `/api/availability/shifts/:id` | Xóa ca |
+| POST | `/api/availability/slots` | Mở khung giờ từ các ca, mỗi lần tối đa 31 ngày |
+| POST | `/api/availability/time-off` | Khai khoảng nghỉ |
+| POST | `/api/availability/time-off/:id/cancel` | Hủy khoảng nghỉ |
+
+---
+
+## 6. Phương pháp: phát triển hướng đặc tả với Spec-Kit
+
+### 6.1. Chuỗi lệnh
+
+Hai chức năng mới được xây dựng qua chuỗi lệnh Spec-Kit. Mỗi lệnh sinh ra một tài liệu để
 con người duyệt trước khi sang bước kế tiếp.
 
-**Bảng 5.** Chuỗi lệnh Spec-Kit và sản phẩm.
+**Bảng 7.** Chuỗi lệnh Spec-Kit và sản phẩm.
 
 | Lệnh | Chức năng | Sản phẩm |
 | --- | --- | --- |
@@ -162,11 +214,11 @@ con người duyệt trước khi sang bước kế tiếp.
 | `/speckit-implement` | Viết mã theo task, đánh dấu task đã xong | Mã nguồn, `tasks.md` |
 | `/speckit-converge` | Đối chiếu mã với đặc tả, bổ sung task còn thiếu | `tasks.md` |
 
-### 5.2. Bộ đặc tả
+### 6.2. Bộ đặc tả
 
 Thư mục `medbook/specs/001-waitlist-management/` là nguồn sự thật của chức năng danh sách chờ.
 
-**Bảng 6.** Nội dung bộ đặc tả.
+**Bảng 8.** Nội dung bộ đặc tả.
 
 | File | Câu hỏi được trả lời | Nội dung chính |
 | --- | --- | --- |
@@ -178,32 +230,40 @@ Thư mục `medbook/specs/001-waitlist-management/` là nguồn sự thật củ
 | `checklists/` | Yêu cầu đủ tốt chưa, sẵn sàng merge chưa? | Checklist yêu cầu, offer engine, trước khi merge |
 | `tasks.md` | Làm việc gì, theo thứ tự nào? | 54 task, đều đã hoàn thành |
 
+Thư mục `medbook/specs/002-doctor-availability/` có cùng cấu trúc cho chức năng lịch bác sĩ: 5 user
+story, 74 tiêu chí chấp nhận, 35 yêu cầu chức năng, 26 quy tắc nghiệp vụ.
+
 ---
 
-## 6. Hệ thống kiểm thử và tích hợp liên tục
+## 7. Hệ thống kiểm thử và tích hợp liên tục
 
-### 6.1. Các nhóm kiểm thử
+### 7.1. Các nhóm kiểm thử
 
-**Bảng 7.** Các nhóm kiểm thử.
+**Bảng 9.** Các nhóm kiểm thử.
 
 | Nhóm | Vị trí | Số test | Đối tượng |
 | --- | --- | ---: | --- |
 | Test gốc | `tests/api.test.js` | 14 | Chức năng cũ, có từ đầu khóa học |
-| Test danh sách chờ | `tests/waitlist.test.js` | 33 | Tiêu chí chấp nhận của chức năng mới |
+| Test danh sách chờ | `tests/waitlist.test.js` | 33 | Tiêu chí chấp nhận của chức năng danh sách chờ |
+| Test lịch bác sĩ | `tests/availability/` (8 file) | 164 | Tiêu chí chấp nhận và quy tắc nghiệp vụ của chức năng lịch bác sĩ, gồm kiểm thử đồng thời và nâng cấp cơ sở dữ liệu |
 | Hồi quy API | `tests/regression/` (6 file) | 107 | Mọi tiêu chí chấp nhận và quy tắc nghiệp vụ của chức năng cũ |
-| Hồi quy giao diện | `tests/e2e/` (Playwright, Chromium) | 34 | Hành vi giao diện của chức năng cũ |
+| Hồi quy giao diện | `tests/e2e/` (Playwright, Chromium), 5 file | 34 | Hành vi giao diện của chức năng cũ |
+| Giao diện lịch bác sĩ | `tests/e2e/availability.spec.js` | 18 | Màn hình lịch bác sĩ |
 
-Mỗi test hồi quy gắn mã tiêu chí (`HT-AC-*`) hoặc mã quy tắc (`HT-BR-*`) trong tiêu đề. Bảng mô tả
-từng ca kiểm thử nằm ở `medbook/doc/test-cases/`.
+Mỗi test hồi quy gắn mã tiêu chí (`HT-AC-*`) hoặc mã quy tắc (`HT-BR-*`) trong tiêu đề; test lịch bác sĩ
+dùng mã `DA-AC-*`, `DA-BR-*`. Bảng mô tả từng ca kiểm thử hồi quy nằm ở `medbook/doc/test-cases/`.
 
-### 6.2. Cổng truy vết
+### 7.2. Cổng truy vết
 
 Script `scripts/check-traceability.js` kiểm tra ba điều kiện. (1) Mọi tiêu chí chấp nhận có test ở
 đúng tầng: tiêu chí kiểm bằng API cần test API, tiêu chí kiểm bằng giao diện cần test E2E. (2) Mọi
 quy tắc nghiệp vụ có ít nhất một test. (3) Không test hồi quy nào bị xóa, đổi tên hoặc đánh dấu bỏ
 qua so với `tests/regression/manifest.json`. Ma trận truy vết được ghi ra `test-results/traceability.md`.
 
-### 6.3. Tích hợp liên tục
+Script `scripts/check-availability-trace.js` chạy ngay sau đó, kiểm mọi tiêu chí và quy tắc của chức
+năng lịch bác sĩ đều có test, và ghi `test-results/traceability-availability.md`.
+
+### 7.3. Tích hợp liên tục
 
 Quy trình `.github/workflows/medbook-ci.yml` chạy trên mọi push và pull request, gồm 4 job:
 kiểm tra tĩnh (lint và truy vết), hồi quy API, hồi quy giao diện, và khởi động thử bằng Docker. Job
@@ -212,14 +272,14 @@ tổng hợp **Regression gate** chỉ đạt khi cả 4 job đạt. Khi đượ
 
 ---
 
-## 7. Hướng dẫn sử dụng
+## 8. Hướng dẫn sử dụng
 
-### 7.1. Yêu cầu môi trường
+### 8.1. Yêu cầu môi trường
 
-Node.js 20 trở lên, Git, và Docker Desktop đang chạy. Để làm lại bài thực hành cần thêm `uv`,
+Node.js 20.10 trở lên, Git, và Docker Desktop đang chạy. Để làm lại bài thực hành cần thêm `uv`,
 Spec-Kit (`specify-cli` v0.16.2) và Claude Code.
 
-### 7.2. Chạy ứng dụng
+### 8.2. Chạy ứng dụng
 
 ```sh
 cd medbook
@@ -236,7 +296,18 @@ Mở `http://localhost:4300`. Ứng dụng tự tạo bảng và nạp dữ li�
 3. Đăng nhập lại `an@medbook.local`: thẻ đề xuất xuất hiện, bấm **Chấp nhận**, lịch hẹn mới hiện
    trong "Lịch của tôi".
 
-### 7.3. Chạy kiểm thử
+**Kịch bản thử chức năng lịch bác sĩ:**
+
+1. Đăng nhập `hung.bs@medbook.local`, thêm một ca có giờ nghỉ giữa ca ở **Ca hằng tuần**, rồi chọn
+   khoảng ngày và bấm **Mở khung giờ**.
+2. Đăng nhập `an@medbook.local`, đặt một khung giờ vừa mở của BS. Phạm Mạnh Hùng.
+3. Đăng nhập `mai.staff@medbook.local`, chọn BS. Phạm Mạnh Hùng ở **Lịch bác sĩ**, khai nghỉ trùm
+   khung giờ đó: lịch hẹn của An hiện ở "Lịch hẹn cần xử lý", các khung giờ trống trong khoảng nghỉ
+   không còn hiện với bệnh nhân.
+
+Kịch bản đầy đủ nằm ở `medbook/specs/002-doctor-availability/quickstart.md`.
+
+### 8.3. Chạy kiểm thử
 
 Bộ test xóa và nạp lại dữ liệu của cơ sở dữ liệu mà nó kết nối tới, nên phải dùng một cơ sở dữ liệu
 test riêng.
@@ -250,22 +321,22 @@ npx playwright install chromium
 export DATABASE_URL="postgres://medbook:medbook@localhost:55432/medbook_test"
 
 npm run lint          # kiểm tra mã
-npm run test:trace    # cổng truy vết
-npm test              # 154 test API
-npm run test:e2e      # 34 test giao diện
+npm run test:trace    # hai cổng truy vết
+npm test              # 318 test API
+npm run test:e2e      # 52 test giao diện
 ```
 
 Trên PowerShell, đặt biến bằng `$env:DATABASE_URL = "postgres://medbook:medbook@localhost:55432/medbook_test"`.
 
-**Bảng 8.** Các lệnh kiểm thử.
+**Bảng 10.** Các lệnh kiểm thử.
 
 | Lệnh | Chức năng |
 | --- | --- |
-| `npm test` | Chạy mọi test API (gốc, danh sách chờ, hồi quy) |
+| `npm test` | Chạy mọi test API (gốc, danh sách chờ, lịch bác sĩ, hồi quy) |
 | `npm run test:legacy` | Chỉ 14 test gốc |
 | `npm run test:regression` | Chỉ test hồi quy API |
 | `npm run test:e2e` | Test giao diện bằng Playwright |
-| `npm run test:trace` | Cổng truy vết tiêu chí và quy tắc |
+| `npm run test:trace` | Cổng truy vết tiêu chí và quy tắc: chức năng cũ, rồi lịch bác sĩ |
 | `npm run test:coverage` | Như `npm test`, kèm báo cáo độ phủ mã |
 | `npm run hooks:install` | Bật hook chặn `git push` khi test đỏ (khi `medbook/` là repo riêng). Với repo này, chạy `git config core.hooksPath medbook/.githooks` ở thư mục gốc |
 

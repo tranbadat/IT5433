@@ -38,7 +38,7 @@ flowchart TD
 | **Route** | Đọc `req.query`, `req.body`, `req.params`. Gọi 1 hàm service. Trả `res.json()`. Chuyển lỗi bằng `next(error)` | Viết SQL. Chứa logic nghiệp vụ |
 | **Service** | Kiểm tra đầu vào, áp quy tắc nghiệp vụ, mở transaction, ném lỗi kèm mã HTTP | Đụng vào `req` / `res`. Viết SQL trực tiếp |
 | **Repository** | Viết SQL, ánh xạ tên cột `snake_case` → `camelCase` | Chứa quy tắc nghiệp vụ, ném lỗi HTTP |
-| **Pool** | Mở/đóng kết nối, đợi database sẵn sàng | Mọi thứ khác |
+| **Pool** | Mở/đóng kết nối, đợi database sẵn sàng, bọc transaction (`withTransaction`) | Mọi thứ khác |
 
 Vì sao phải nghiêm ngặt? Vì khi cần sửa một quy tắc nghiệp vụ, bạn biết chắc phải mở file nào - không phải đi tìm khắp nơi.
 
@@ -49,7 +49,7 @@ Vì sao phải nghiêm ngặt? Vì khi cần sửa một quy tắc nghiệp vụ
 ```
 doctors.routes.js:16   router.get("/specializations", demoAuth, handler)
                               ↓
-doctorRepository.js:4  query("select id, name from specializations order by name")
+doctorRepository.js:5  query("select id, name from specializations order by name")
                               ↓
 pool.js:8              pool.query(sql) → trả về result.rows
                               ↓
@@ -115,7 +115,7 @@ sequenceDiagram
 
     FE->>API: GET /api/... <br/>Header: X-Demo-User-Id = state.user.id
     API->>API: middleware demoAuth
-    API->>DB: SELECT id, name, email, role, patient_id WHERE id = $1
+    API->>DB: SELECT id, name, email, role, patient_id, doctor_id WHERE id = $1
     DB-->>API: user
 
     alt Thiếu header
@@ -124,7 +124,7 @@ sequenceDiagram
         API-->>FE: 401 "Không tìm thấy tài khoản demo"
     else Hợp lệ
         API->>API: req.user = user
-        API->>API: middleware requireRole("patient" | "staff")
+        API->>API: middleware requireRole("patient" | "staff" | "doctor")
         alt Sai vai trò
             API-->>FE: 403 "Không đủ quyền"
         else Đúng vai trò
@@ -163,6 +163,7 @@ sequenceDiagram
     participant FE as patient.js
     participant RT as appointments.routes.js
     participant SV as appointmentService.js
+    participant DR as doctorRepository.js
     participant SR as slotRepository.js
     participant AR as appointmentRepository.js
     participant DB as PostgreSQL
@@ -184,16 +185,25 @@ sequenceDiagram
         Note over SV,DB: TRANSACTION - tất cả thành công hoặc tất cả hủy bỏ
         SV->>DB: BEGIN
 
+        SV->>DR: lockBySlot(client, slotId)
+        DR->>DB: SELECT d.id FROM doctors d JOIN slots s ...<br/>WHERE s.id = $1 FOR SHARE OF d
+        Note over DB: Khóa CHIA SẺ dòng bác sĩ, luôn lấy trước tiên.<br/>Người đang khai nghỉ và người đặt lịch phải chờ nhau.
+
         SV->>SR: findForUpdate(client, slotId)
         SR->>DB: SELECT id, status FROM slots<br/>WHERE id = $1 FOR UPDATE
         Note over DB: KHÓA DÒNG NÀY LẠI.<br/>Request khác đụng cùng slot phải xếp hàng đợi.
         DB-->>SR: slot
         SR-->>SV: slot
 
+        SV->>SR: isBlockedByTimeOff(client, slotId)
+        SR->>DB: SELECT EXISTS (khoảng nghỉ còn hiệu lực giao với slot)
+        DB-->>SV: true / false
+        Note over SV: Chỉ hỏi khi slot còn "available"
+
         alt Không tìm thấy slot
             SV->>DB: ROLLBACK
             SV-->>RT: ném lỗi 404 "Không tìm thấy khung giờ"
-        else slot.status !== "available"
+        else slot.status !== "available" HOẶC bác sĩ nghỉ
             SV->>DB: ROLLBACK
             SV-->>RT: ném lỗi 409 "Khung giờ đã được đặt"
         else Slot còn trống
@@ -260,6 +270,17 @@ Linh nhận thông báo "Khung giờ đã được đặt" - đúng như mong đ
 
 Đây là kỹ thuật **pessimistic locking** (khóa bi quan): giả định sẽ có tranh chấp nên khóa trước cho chắc. Xem [ADR-004](./adr/004-transaction-lock-booking.md).
 
+### Vì sao khóa cả dòng bác sĩ?
+
+`FOR UPDATE` trên slot chỉ xử lý hai người **đặt cùng slot**. Người **khai nghỉ** không sửa dòng slot nào, nên không bao giờ chờ ở khóa đó. Dòng `doctors` là chỗ hai bên gặp nhau: đặt lịch khóa chia sẻ (`FOR SHARE`), khai nghỉ khóa độc quyền (`FOR UPDATE`).
+
+Hai quy tắc phải giữ khi sửa luồng này, giải thích ở [ADR-008](./adr/008-time-off-derived-lock.md):
+
+1. Khóa bác sĩ **trước** mọi dòng khác, nếu không sẽ bế tắc.
+2. Kiểm khoảng nghỉ bằng câu lệnh **riêng, sau** câu lệnh khóa.
+
+Khi bác sĩ nghỉ, bệnh nhân nhận đúng thông báo "Khung giờ đã được đặt" như slot đã có người, để không lộ việc bác sĩ nghỉ.
+
 ### Ba lớp bảo vệ chống đặt trùng
 
 | Lớp | Nằm ở đâu | Chặn được gì |
@@ -305,7 +326,7 @@ Hai điều quan trọng:
 
 ## 4. Luồng 2 - Hủy lịch
 
-Điểm đặc biệt: **cùng một API cho cả bệnh nhân và nhân viên**, quyền được kiểm tra bên trong service chứ không phải ở route.
+Điểm đặc biệt: **cùng một API cho cả bệnh nhân và nhân viên**, quyền được kiểm tra bên trong service chứ không phải ở route. Bác sĩ không hủy được lịch hẹn, kể cả lịch với chính mình.
 
 ```mermaid
 sequenceDiagram
@@ -322,9 +343,10 @@ sequenceDiagram
     FE->>RT: POST /api/appointments/5/cancel
 
     RT->>RT: demoAuth → req.user
-    Note over RT: KHÔNG có requireRole ở đây!<br/>Cả 2 vai trò đều được gọi.
+    Note over RT: KHÔNG có requireRole ở đây!<br/>Service tự kiểm tra vai trò.
 
     RT->>SV: cancelAppointment({ appointmentId: 5, user: req.user })
+    Note over SV: Vai trò không phải patient hoặc staff<br/>→ 403 "Không đủ quyền", chưa mở transaction
 
     rect rgba(255, 160, 120, 0.16)
         Note over SV,DB: TRANSACTION
@@ -350,7 +372,7 @@ sequenceDiagram
 
             SV->>SR: updateStatus(client, slot_id, "available")
             SR->>DB: UPDATE slots SET status='available'
-            Note over DB: Trả slot về kho.<br/>Người khác đặt lại được ngay.
+            Note over DB: Trả slot về kho. Người khác đặt lại được ngay,<br/>trừ khi bác sĩ đang nghỉ giờ đó.
 
             SV->>DB: COMMIT
         end
@@ -367,7 +389,7 @@ sequenceDiagram
 
 Vì quy tắc không đơn giản là "vai trò nào được vào". Quy tắc thật là:
 
-> Nhân viên hủy được **mọi** lịch. Bệnh nhân chỉ hủy được lịch **của chính mình**.
+> Nhân viên hủy được **mọi** lịch. Bệnh nhân chỉ hủy được lịch **của chính mình**. Bác sĩ không hủy được lịch nào.
 
 Middleware `requireRole` chỉ biết vai trò, **không biết lịch số 5 là của ai** - muốn biết phải truy vấn database. Nên logic này bắt buộc phải nằm ở service, nơi đã có dữ liệu trong tay.
 
@@ -487,8 +509,20 @@ sequenceDiagram
     RT->>SV: createSlot(req.body)
     SV->>SV: required() cho cả 4 trường<br/>thiếu bất kỳ trường nào → 400 "Thiếu <tên>"
     SV->>SV: status luôn là "available"<br/>(client không được tự quyết định)
-    SV->>SR: createSlot({...})
-    SR->>DB: INSERT INTO slots (...) RETURNING id
+    rect rgba(140, 220, 160, 0.16)
+        Note over SV,DB: TRANSACTION
+        SV->>DB: SELECT id FROM doctors WHERE id = $1 FOR UPDATE
+        SV->>SR: createSlot(client, {...})
+        SR->>DB: INSERT INTO slots (...) RETURNING id
+        SV->>SR: isBlockedByTimeOff(client, id)
+        alt Bác sĩ nghỉ trong khoảng giờ này
+            SV->>DB: ROLLBACK
+            SV-->>FE: 409 "Bác sĩ nghỉ trong khoảng giờ này"
+        else Bác sĩ không nghỉ
+            SV->>DB: COMMIT
+        end
+    end
+    SV->>SR: findDetailedById(id)
     SR->>DB: SELECT ... WHERE s.id = $1 (lấy lại kèm tên bác sĩ, chuyên khoa)
     DB-->>FE: 201 { data: slot }
 
@@ -499,22 +533,32 @@ sequenceDiagram
     RT->>SV: updateSlot({ id, ...body })
     SV->>SV: normalizeStatus() - chỉ chấp nhận<br/>"available" hoặc "booked", sai → 400
 
-    opt Khi muốn mở lại (status = "available")
-        SV->>DB: SELECT count(*) FROM appointments<br/>WHERE slot_id=$1 AND status IN ('booked','confirmed')
-        alt Còn lịch hẹn đang hoạt động
-            SV-->>FE: 409 "Không thể mở lại khung giờ đang có lịch hẹn"
+    rect rgba(140, 220, 160, 0.16)
+        Note over SV,DB: TRANSACTION - khóa dòng bác sĩ (FOR UPDATE), rồi khóa slot
+        opt Khi muốn mở lại (status = "available")
+            SV->>DB: SELECT count(*) FROM appointments<br/>WHERE slot_id=$1 AND status IN ('booked','confirmed')
+            alt Còn lịch hẹn đang hoạt động
+                SV-->>FE: ROLLBACK, 409 "Không thể mở lại khung giờ đang có lịch hẹn"
+            end
+        end
+
+        SV->>SR: updateSlot(client, { id, startTime, endTime, status })
+        SR->>DB: UPDATE slots SET<br/>start_time = COALESCE($2, start_time),<br/>end_time = COALESCE($3, end_time),<br/>status = COALESCE($4, status)<br/>WHERE id=$1 RETURNING id
+
+        alt Không có dòng nào
+            SV-->>FE: ROLLBACK, 404 "Không tìm thấy khung giờ"
+        else Muốn mở lại nhưng bác sĩ nghỉ
+            SV-->>FE: ROLLBACK, 409 "Bác sĩ nghỉ trong khoảng giờ này"
+        else Chỉ sửa giờ hoặc chặn giờ, slot nằm trong khoảng nghỉ
+            SV->>DB: UPDATE appointment_offers SET status='superseded'<br/>(đóng đề xuất đang chờ trên slot bị khóa), COMMIT
+        else Còn lại
+            SV->>DB: COMMIT
         end
     end
 
-    SV->>SR: updateSlot({ id, startTime, endTime, status })
-    SR->>DB: UPDATE slots SET<br/>start_time = COALESCE($2, start_time),<br/>end_time = COALESCE($3, end_time),<br/>status = COALESCE($4, status)<br/>WHERE id=$1 RETURNING id
-
-    alt Không có dòng nào
-        SV-->>FE: 404 "Không tìm thấy khung giờ"
-    else Thành công
-        SR->>DB: SELECT ... lấy lại bản ghi đầy đủ
-        DB-->>FE: 200 { data: slot }
-    end
+    SV->>SR: findDetailedById(id)
+    SR->>DB: SELECT ... lấy lại bản ghi đầy đủ
+    DB-->>FE: 200 { data: slot }
 ```
 
 ### Mẹo `COALESCE` cho cập nhật từng phần
@@ -538,7 +582,7 @@ Nay service đếm số lịch hẹn đang hoạt động trước khi cho mở 
 
 ```js
 if (normalizedStatus === "available") {
-  const active = await appointmentRepository.countActiveBySlot(slotId);
+  const active = await appointmentRepository.countActiveBySlot(client, slotId);
   if (active > 0) {
     throw httpError(409, "Không thể mở lại khung giờ đang có lịch hẹn");
   }
@@ -547,11 +591,94 @@ if (normalizedStatus === "available") {
 
 Nhân viên muốn giải phóng slot thì phải **hủy lịch hẹn** - và luồng hủy lịch tự trả slot về `available`. Đúng trình tự nghiệp vụ, không có đường tắt gây lệch dữ liệu.
 
+(Rút gọn; mã thật gộp hai điều kiện và chạy trong transaction.)
+
 Chiều ngược lại (`available` → `booked`) vẫn cho phép tự do, vì đó là cách nhân viên chặn khung giờ khi bác sĩ bận. Xem [ADR-003](./adr/003-slot-status-denormalized.md).
+
+### Vì sao ghi trước rồi mới kiểm khoảng nghỉ?
+
+Hai hàm trên ghi slot, rồi mới hỏi "slot này có bị khóa không", bị khóa thì `ROLLBACK`. Làm vậy có hai cái lợi: câu hỏi luôn xét đúng giờ **sau khi sửa**, và mọi lỗi cũ vẫn xuất hiện trước, đúng thứ tự như khi chưa có khoảng nghỉ.
 
 ---
 
-## 7. Luồng khởi động ứng dụng
+## 7. Luồng 5 - Lịch của bác sĩ và khoảng nghỉ
+
+Bảy API dưới `/api/availability`, dùng chung cho **bác sĩ** và **nhân viên** (làm thay). Hợp đồng đầy đủ: [availability-api.md](../specs/002-doctor-availability/contracts/availability-api.md).
+
+### Ai được làm gì trên lịch của ai
+
+| Người gọi | Xem | Thay đổi |
+| --- | --- | --- |
+| Nhân viên | Lịch của mọi bác sĩ | Lịch của mọi bác sĩ. **Luôn phải nêu** `doctorId`, thiếu → `400` "Thiếu bác sĩ" |
+| Bác sĩ, lịch của mình | Đầy đủ | Được, không cần gửi `doctorId` |
+| Bác sĩ, lịch đồng nghiệp | Bản rút gọn: ca và khoảng nghỉ còn hiệu lực, **không có** lý do, người khai, slot, lịch hẹn | `403` |
+| Bệnh nhân | `403` | `403` |
+
+Route chỉ chặn bệnh nhân. "Lịch này của ai" là quyền sở hữu nên nằm ở service: `resolveEditableDoctorId()` cho mọi API ghi, `resolveViewTarget()` chỉ cho API xem.
+
+### Khai nghỉ
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor U as Bác sĩ hoặc Nhân viên
+    participant RT as availability.routes.js
+    participant SV as availabilityService.js
+    participant AV as availabilityRepository.js
+    participant OF as offerRepository.js
+    participant DB as PostgreSQL
+
+    U->>RT: POST /api/availability/time-off<br/>{ doctorId, startDate, startTime, endTime, reason }
+    RT->>RT: demoAuth + requireRole("doctor", "staff")
+    RT->>SV: declareTimeOff({ user, input })
+    SV->>SV: resolveEditableDoctorId() → 403 / 400
+    SV->>SV: validateTimeOff() → 400
+
+    rect rgba(120, 170, 255, 0.14)
+        Note over SV,DB: TRANSACTION
+        SV->>DB: SELECT id FROM doctors WHERE id = $1 FOR UPDATE
+        Note over DB: Khóa ĐỘC QUYỀN dòng bác sĩ.<br/>Lượt đặt lịch với bác sĩ này phải đợi.
+        SV->>AV: insertTimeOff(client, { ..., createdBy: user.id })
+        AV->>DB: INSERT INTO time_off ... WHERE ends_at > localtimestamp
+        Note over SV: Không chèn được dòng nào<br/>→ 400 "Khoảng nghỉ đã trôi qua"
+        SV->>OF: supersedeBlockedByTimeOff(client, doctorId)
+        OF->>DB: Đóng đề xuất đang chờ trên slot vừa bị khóa
+        SV->>AV: listAppointmentsInTimeOff(client, id)
+        AV->>DB: Lịch hẹn đang hoạt động nằm trong khoảng nghỉ
+        SV->>DB: COMMIT
+    end
+
+    SV-->>RT: { timeOff, affectedAppointments }
+    RT-->>U: 201
+```
+
+Ba điều cần nhớ:
+
+- **Không dòng `slots` nào bị sửa.** Slot bị khóa vì mọi câu SQL liệt kê hoặc đặt slot đều ghép biểu thức ở `timeOffSql.js`.
+- **Lịch hẹn không bị hủy.** Chúng được trả về trong `affectedAppointments`. Nhân viên thấy tên và số điện thoại để gọi; bác sĩ chỉ thấy ngày giờ.
+- **Người khai lấy từ tài khoản đang đăng nhập.** Trường `declaredBy` hay `createdBy` gửi trong body bị bỏ qua.
+
+Hủy khoảng nghỉ dùng kỹ thuật cập nhật có điều kiện như luồng 3, nên không cần transaction: `UPDATE time_off SET status='cancelled', cancelled_by=... WHERE status='active' AND ends_at > localtimestamp`.
+
+### Mở khung giờ từ ca hằng tuần
+
+1. Khóa độc quyền dòng bác sĩ, đọc các ca.
+2. `planSlots()` (hàm thuần trong `src/utils/schedule.js`) chia ca thành các khung dự kiến, đã trừ giờ nghỉ giữa ca.
+3. **Một** câu SQL phân loại từng khung rồi chèn phần hợp lệ. Mỗi khung bị bỏ qua chỉ tính một lý do, theo thứ tự: đã tới giờ → bác sĩ nghỉ → chồng slot đã có.
+
+Mở lại cùng khoảng ngày lần thứ hai là an toàn: mọi khung đều bị bỏ qua vì chồng, kết quả `created: 0`.
+
+### Khoảng nghỉ và danh sách chờ
+
+| Tình huống | Có gửi đề xuất cho người đang chờ không? |
+| --- | --- |
+| Hủy lịch hẹn, slot nằm trong khoảng nghỉ | Không |
+| Hủy khoảng nghỉ, hoặc mở khung giờ mới | Không |
+| Đề xuất đang chờ mà bác sĩ khai nghỉ trùm lên | Đề xuất chuyển sang `superseded`; bấm đồng ý → `409` |
+
+---
+
+## 8. Luồng khởi động ứng dụng
 
 Điều gì xảy ra khi chạy `docker compose up`?
 
@@ -583,14 +710,15 @@ sequenceDiagram
     Note over P: Sau 30 lần vẫn hỏng<br/>→ ném "Không kết nối được PostgreSQL"
 
     S->>M: migrate()
-    M->>DB: CREATE TABLE IF NOT EXISTS × 6<br/>ALTER TABLE ... ADD COLUMN IF NOT EXISTS<br/>CREATE UNIQUE INDEX IF NOT EXISTS
-    Note over M: Mọi lệnh đều IF NOT EXISTS<br/>→ chạy lại bao nhiêu lần cũng an toàn
+    M->>DB: CREATE TABLE IF NOT EXISTS × 11<br/>ALTER TABLE ... ADD COLUMN IF NOT EXISTS<br/>CREATE UNIQUE INDEX IF NOT EXISTS<br/>bỏ rồi thêm lại users_role_check
+    Note over M: IF NOT EXISTS, hoặc bỏ rồi thêm lại trong một lần gửi<br/>→ chạy lại bao nhiêu lần cũng an toàn
 
     S->>SD: seed()
     SD->>DB: INSERT ... ON CONFLICT DO UPDATE<br/>(patients, users, specializations, doctors)
     SD->>DB: INSERT slots ... với CASE giữ nguyên<br/>slot đang có lịch hẹn thật
     SD->>DB: INSERT appointments ... ON CONFLICT DO UPDATE
-    SD->>DB: setval() cho cả 6 chuỗi ID
+    SD->>DB: setval() cho 6 chuỗi ID có dữ liệu mẫu
+    SD->>DB: INSERT tài khoản bác sĩ, chỉ khi email chưa có<br/>(không ghi đè tài khoản đã sửa)
 
     S->>S: app.listen(4300)
     S-->>D: "MedBook đang chạy tại http://localhost:4300"
@@ -613,7 +741,7 @@ Hệ thống thật **không được** làm vậy - migrate phải là một b�
 
 ---
 
-## 8. Cách xử lý lỗi
+## 9. Cách xử lý lỗi
 
 ### Đường đi của một lỗi
 
@@ -670,7 +798,13 @@ if (status >= 500) console.error(error);
 
 Lỗi 4xx là **lỗi của người dùng** (nhập thiếu, sai quyền, đặt slot đã có người) - chuyện bình thường, ghi log chỉ làm nhiễu. Lỗi 5xx là **lỗi của hệ thống** - cần in đầy đủ stack trace để lập trình viên điều tra.
 
+### Lỗi an toàn cho `/api/availability`
+
+Bộ xử lý lỗi chung trả nguyên `error.message`, nên một lỗi `500` có thể lộ thông báo của PostgreSQL. API lịch bác sĩ có thêm middleware `src/middleware/safeErrors.js` đứng trước nó: lỗi không lường trước luôn trả "Lỗi máy chủ", chi tiết chỉ ghi vào log; body không đọc được thì trả "Dữ liệu gửi lên không đọc được". API cũ giữ nguyên cách trả lỗi.
+
 ### Bảng mã lỗi đầy đủ
+
+Lỗi riêng của `/api/availability` (kiểm giờ, ngày, ca chồng nhau…) nằm trong [hợp đồng API](../specs/002-doctor-availability/contracts/availability-api.md), không lặp lại ở đây.
 
 | Mã | Khi nào | Thông báo mẫu | Ném ở đâu |
 | --- | --- | --- | --- |
@@ -682,19 +816,20 @@ Lỗi 4xx là **lỗi của người dùng** (nhập thiếu, sai quyền, đặ
 | `401` | User không tồn tại | `Không tìm thấy tài khoản demo` | nt |
 | `401` | Sai email/mật khẩu | `Sai email hoặc mật khẩu demo` | `authService.login()` |
 | `403` | Sai vai trò | `Không đủ quyền` | `requireRole` middleware |
-| `403` | Hủy lịch người khác | `Không đủ quyền` | `appointmentService.cancelAppointment()` |
+| `403` | Hủy lịch người khác, hoặc bác sĩ hủy lịch hẹn | `Không đủ quyền` | `appointmentService.cancelAppointment()` |
 | `404` | Slot không tồn tại | `Không tìm thấy khung giờ` | `appointmentService`, `slotService` |
 | `404` | Lịch hẹn không tồn tại | `Không tìm thấy lịch hẹn` | `appointmentService.cancelAppointment()` |
 | `404` | API không tồn tại | `Không tìm thấy API` | catch-all trong `server.js` |
-| `409` | Slot đã có người đặt | `Khung giờ đã được đặt` | `appointmentService.bookAppointment()` |
+| `409` | Slot đã có người đặt, hoặc bác sĩ nghỉ | `Khung giờ đã được đặt` | `appointmentService.bookAppointment()` |
 | `409` | Lịch đã bị hủy | `Lịch hẹn đã bị hủy` | `appointmentService.cancelAppointment()` |
 | `409` | Không xác nhận được | `Chỉ xác nhận được lịch đang chờ xác nhận` | `appointmentService.confirmAppointment()` |
 | `409` | Mở lại slot đang có lịch | `Không thể mở lại khung giờ đang có lịch hẹn` | `slotService.updateSlot()` |
+| `409` | Tạo hoặc mở lại slot khi bác sĩ nghỉ | `Bác sĩ nghỉ trong khoảng giờ này` | `slotService.createSlot()`, `updateSlot()` |
 | `500` | Ngoài dự kiến | `Lỗi máy chủ` hoặc thông báo gốc | Error handler |
 
 ---
 
-## 9. Bảng tra cứu: API nào, ai gọi được, đi qua tầng nào
+## 10. Bảng tra cứu: API nào, ai gọi được, đi qua tầng nào
 
 | Method | Đường dẫn | Vai trò | Route → Service → Repository |
 | --- | --- | --- | --- |
@@ -707,27 +842,36 @@ Lỗi 4xx là **lỗi của người dùng** (nhập thiếu, sai quyền, đặ
 | `GET` | `/api/doctors/:id/slots` | đã đăng nhập | `doctors.routes` → `slotRepository` |
 | `GET` | `/api/slots/available` | đã đăng nhập | `doctors.routes` → `slotRepository` |
 | `GET` | `/api/slots` | **staff** | `doctors.routes` → `slotService` → `slotRepository` |
-| `POST` | `/api/slots` | **staff** | `doctors.routes` → `slotService` → `slotRepository` |
-| `PUT` | `/api/slots/:id` | **staff** | `doctors.routes` → `slotService` → `slotRepository` |
-| `POST` | `/api/appointments` | **patient** | `appointments.routes` → `appointmentService` → 2 repository |
+| `POST` | `/api/slots` | **staff** | `doctors.routes` → `slotService` → 2 repository |
+| `PUT` | `/api/slots/:id` | **staff** | `doctors.routes` → `slotService` → 4 repository |
+| `POST` | `/api/appointments` | **patient** | `appointments.routes` → `appointmentService` → 3 repository |
 | `GET` | `/api/my-appointments` | **patient** | `appointments.routes` → `appointmentService` → `appointmentRepository` |
 | `GET` | `/api/appointments` | **staff** | `appointments.routes` → `appointmentService` → `appointmentRepository` |
 | `POST` | `/api/appointments/:id/confirm` | **staff** | `appointments.routes` → `appointmentService` → `appointmentRepository` |
-| `POST` | `/api/appointments/:id/cancel` | **cả hai** | `appointments.routes` → `appointmentService` → 2 repository |
+| `POST` | `/api/appointments/:id/cancel` | **patient, staff** | `appointments.routes` → `appointmentService` → 2 repository |
+| `GET` | `/api/availability` | **doctor, staff** | `availability.routes` → `availabilityService` → `availabilityRepository` |
+| `POST` | `/api/availability/shifts` | **doctor, staff** | `availability.routes` → `availabilityService` → 2 repository |
+| `PUT` | `/api/availability/shifts/:id` | **doctor, staff** | nt |
+| `DELETE` | `/api/availability/shifts/:id` | **doctor, staff** | nt |
+| `POST` | `/api/availability/slots` | **doctor, staff** | nt |
+| `POST` | `/api/availability/time-off` | **doctor, staff** | `availability.routes` → `availabilityService` → 3 repository |
+| `POST` | `/api/availability/time-off/:id/cancel` | **doctor, staff** | `availability.routes` → `availabilityService` → `availabilityRepository` |
 
 Ghi chú: các API tra cứu đơn giản (chuyên khoa, bác sĩ, slot còn trống) đi thẳng từ Route xuống Repository, bỏ qua tầng Service vì không có quy tắc nghiệp vụ nào cần áp dụng.
 
 ---
 
-## 10. Ba luồng dùng transaction, ba luồng không
+## 11. Luồng nào dùng transaction, luồng nào không
 
 | Luồng | Có transaction? | Lý do |
 | --- | --- | --- |
 | Đặt lịch | **Có** + `FOR UPDATE` | 2 thao tác ghi, có nguy cơ đặt trùng |
 | Hủy lịch | **Có** + `FOR UPDATE` | 2 thao tác ghi, cần kiểm tra quyền trước khi ghi |
 | Xác nhận lịch | Không | 1 thao tác ghi, dùng cập nhật có điều kiện |
-| Tạo slot | Không | 1 thao tác ghi (`INSERT`), không tranh chấp |
-| Sửa slot | Không | 1 thao tác ghi (`UPDATE`) |
+| Tạo, sửa slot | **Có**, khóa bác sĩ | Ghi xong mới kiểm khoảng nghỉ, bị khóa thì phải hủy bỏ được |
+| Khai nghỉ | **Có**, khóa bác sĩ | Lưu khoảng nghỉ, đóng đề xuất và liệt kê lịch hẹn phải khớp nhau |
+| Thêm, sửa, xóa ca; mở khung giờ | **Có**, khóa bác sĩ | Đọc ca hiện có rồi mới quyết định ghi |
+| Hủy khoảng nghỉ | Không | 1 thao tác ghi, dùng cập nhật có điều kiện |
 | Mọi API đọc | Không | Chỉ đọc |
 
 **Quy tắc rút ra:** cần transaction khi có **từ 2 thao tác ghi trở lên phải cùng thành công hoặc cùng thất bại**. Một thao tác ghi đơn lẻ đã tự nguyên tử.
