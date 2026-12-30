@@ -113,6 +113,11 @@ export async function loadManageSlots() {
   );
 }
 
+/** Để "Tổng quan khung giờ" của bác sĩ đang xem không hiện tình trạng cũ. */
+function notifySlotsChanged() {
+  window.dispatchEvent(new CustomEvent("medbook:slots-changed"));
+}
+
 export async function createSlot(event) {
   event.preventDefault();
   await api("/api/slots", {
@@ -126,10 +131,12 @@ export async function createSlot(event) {
   });
   toast("Đã thêm khung giờ");
   await loadManageSlots();
+  notifySlotsChanged();
 }
 
 export async function updateSlot(id, changes) {
   await api(`/api/slots/${id}`, { method: "PUT", body: JSON.stringify(changes) });
   toast(changes.status === "available" ? "Đã mở lại khung giờ" : "Đã chặn khung giờ");
   await loadManageSlots();
+  notifySlotsChanged();
 }

@@ -442,6 +442,16 @@
                   <div id="openSlotsResult" class="form-result" role="status"></div>
                 </form>
               </section>
+
+              <section id="slotOverviewPanel" class="panel" data-edit-only>
+                <header class="panel-head">
+                  <div>
+                    <h2>Tổng quan khung giờ</h2>
+                    <p>Tình trạng từng khung giờ trong khoảng ngày đang xem.</p>
+                  </div>
+                </header>
+                <div id="slotOverview" class="rail-wrap"></div>
+              </section>
             </div>
 
             <div class="col">
@@ -497,6 +507,16 @@
                 </form>
                 <div id="timeOffAffected" class="affected hidden" role="status"></div>
                 <div id="timeOffList" class="rail-wrap"></div>
+              </section>
+
+              <section id="affectedPanel" class="panel" data-edit-only>
+                <header class="panel-head">
+                  <div>
+                    <h2>Lịch hẹn cần xử lý</h2>
+                    <p id="affectedHint"></p>
+                  </div>
+                </header>
+                <div id="affectedList" class="rail-wrap"></div>
               </section>
             </div>
           </div>

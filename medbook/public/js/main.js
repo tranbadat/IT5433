@@ -74,7 +74,9 @@ const NAV = {
     ["availabilityView", "Lịch bác sĩ"],
     ["shiftsPanel", "Ca hằng tuần"],
     ["openSlotsPanel", "Mở khung giờ"],
+    ["slotOverviewPanel", "Tổng quan khung giờ"],
     ["timeOffPanel", "Khoảng nghỉ"],
+    ["affectedPanel", "Lịch hẹn cần xử lý"],
   ],
 };
 
@@ -191,6 +193,7 @@ function bindEvents() {
   el("waitlistSpecialization").addEventListener("change", renderWaitlistDoctors);
 
   bindAvailability(guard);
+  window.addEventListener("medbook:slots-changed", guard(() => loadAvailability()));
 
   window.addEventListener("medbook:reload", guard(loadAll));
 }

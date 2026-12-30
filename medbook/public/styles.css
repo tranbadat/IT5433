@@ -1377,6 +1377,12 @@ legend {
   border-color: var(--bad-line);
 }
 
+.slot-state {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--gap-2);
+}
+
 /* ─────────────────────────────  TRỐNG & TOAST  ───────────────────────────── */
 
 .empty {

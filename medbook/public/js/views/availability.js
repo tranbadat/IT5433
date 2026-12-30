@@ -4,6 +4,7 @@ import { context, onSubmit } from "./availabilityContext.js";
 import { bindShifts, renderShifts, resetShiftForm } from "./availabilityShifts.js";
 import { bindOpenSlots, prepareOpenSlots, resetOpenSlots } from "./availabilityOpenSlots.js";
 import { bindTimeOff, prepareTimeOff, renderTimeOff, resetTimeOff } from "./availabilityTimeOff.js";
+import { renderAffectedAppointments, renderSlotOverview } from "./availabilityOverview.js";
 
 /* Màn hình lịch bác sĩ, dùng chung cho bác sĩ và nhân viên (DA-R-18): chọn bác sĩ, tải một lần
    toàn bộ lịch rồi giao cho từng khối vẽ phần của mình. */
@@ -80,6 +81,8 @@ function render(data) {
   if (canEdit) {
     prepareOpenSlots(data);
     prepareTimeOff(data);
+    renderSlotOverview(data);
+    renderAffectedAppointments(data);
   }
   syncNav();
 }
