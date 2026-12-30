@@ -599,6 +599,31 @@ select {
   font-size: var(--text-sm);
 }
 
+/* Danh sách tài khoản không có trong ô chọn nhanh */
+.accounts {
+  padding: 0.6rem 0.8rem;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--surface);
+  font-size: var(--text-xs);
+}
+
+.accounts summary {
+  color: var(--ink-2);
+  font-weight: 560;
+  cursor: pointer;
+}
+
+.accounts li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.15rem var(--gap-3);
+  padding-top: 0.45rem;
+  color: var(--muted);
+}
+
 /* ═════════════════════════════  KHUNG APP  ═════════════════════════════ */
 
 .shell {
@@ -749,6 +774,11 @@ select {
   gap: var(--gap-5);
 }
 
+/* Hai màn hình đứng liền nhau (nhân viên) */
+.view:not(.hidden) + .view {
+  margin-top: var(--gap-5);
+}
+
 /* Dải số liệu — cố tình phẳng, không dùng thẻ card, để time rail giữ vai chính */
 .statbar {
   display: flex;
@@ -774,7 +804,7 @@ select {
 
 .cols {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(23rem, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(23rem, 100%), 1fr));
   gap: var(--gap-5);
   align-items: start;
 }
@@ -1144,6 +1174,215 @@ select {
   gap: var(--gap-2);
 }
 
+/* ─────────────────────────────  LỊCH BÁC SĨ  ───────────────────────────── */
+
+/* Cột gồm nhiều khối xếp dọc, để kết quả nằm ngay dưới thao tác tạo ra nó */
+.col {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-5);
+  min-width: 0;
+}
+
+.field-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  align-items: end;
+  gap: var(--gap-3) var(--gap-2);
+}
+
+.field-grid > *,
+.break-row > *,
+.schedule-range > * {
+  min-width: 0;
+}
+
+.form-note {
+  grid-column: 1 / -1;
+  font-size: var(--text-xs);
+  color: var(--muted);
+}
+
+#shiftFormTitle {
+  color: var(--ink-2);
+  font-weight: 560;
+}
+
+.form-actions {
+  display: flex;
+  gap: var(--gap-2);
+}
+
+.form-actions .btn--primary {
+  flex: 1;
+}
+
+.schedule-picker {
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  border-bottom: 0;
+}
+
+/* Ô ngày dùng font khác nên cao hơn ô chọn; đặt cùng chiều cao để thẳng hàng */
+.schedule-picker input,
+.schedule-picker select,
+.schedule-picker .btn {
+  height: 2.6rem;
+}
+
+.schedule-picker > .field {
+  flex: 1 1 18rem;
+}
+
+.schedule-range {
+  display: grid;
+  flex: 1 1 24rem;
+  grid-template-columns: 1fr 1fr auto;
+  align-items: end;
+  gap: var(--gap-2);
+}
+
+.schedule-who {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--gap-2) var(--gap-3);
+  padding: var(--gap-3) var(--gap-5);
+  border-top: 1px solid var(--line);
+  font-weight: 580;
+}
+
+fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+legend {
+  padding: 0;
+}
+
+.breaks > legend {
+  margin-bottom: 0.35rem;
+}
+
+.break-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-2);
+}
+
+.break-list:not(:empty) {
+  margin-bottom: var(--gap-2);
+}
+
+.break-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr auto;
+  align-items: end;
+  gap: var(--gap-2);
+}
+
+.break-row .btn {
+  min-height: 2.4rem;
+}
+
+/* Nội dung dài (giờ nghỉ, lý do, người khai) xuống dòng thay vì bị cắt */
+.rail-title--wrap,
+.rail-meta--wrap {
+  display: block;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+/* Thẻ nhiều chữ: nút xuống dòng riêng khi cột hẹp */
+.rail-card--stack,
+.rail-card--stack > .rail-actions {
+  flex-wrap: wrap;
+}
+
+.rail-card--stack > .rail-actions {
+  flex: 0 1 auto;
+}
+
+.rail-card--stack > .rail-main {
+  flex: 1 1 14rem;
+}
+
+.newslot--last {
+  border-bottom: 0;
+}
+
+.form-result {
+  font-size: var(--text-sm);
+  color: var(--ink-2);
+}
+
+.form-result:empty {
+  display: none;
+}
+
+.form-result ul {
+  margin-top: 0.2rem;
+  color: var(--muted);
+}
+
+.choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--gap-2) var(--gap-5);
+}
+
+.choices > legend {
+  margin-bottom: 0.35rem;
+}
+
+.choice {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+
+.choice input {
+  width: 1rem;
+  height: 1rem;
+  margin: 0;
+  padding: 0;
+  accent-color: var(--brand);
+}
+
+.field--wide {
+  grid-column: 1 / -1;
+}
+
+.affected {
+  padding: var(--gap-3) var(--gap-5);
+  border-bottom: 1px solid var(--line);
+  background: var(--warn-tint);
+  font-size: var(--text-sm);
+}
+
+/* Nền tiêu đề ngày của time rail phải theo nền của khối thông báo */
+.affected .rail-day {
+  position: static;
+  background: none;
+}
+
+/* Khoảng nghỉ đã hủy vẫn cần đọc rõ người khai, người hủy nên không làm mờ như lịch hẹn đã hủy */
+.rail-row.is-cancelled::before {
+  border-color: var(--bad-line);
+}
+
+.slot-state {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--gap-2);
+}
+
 /* ─────────────────────────────  TRỐNG & TOAST  ───────────────────────────── */
 
 .empty {
@@ -1162,9 +1401,11 @@ select {
   bottom: 1.75rem;
   z-index: 50;
   transform: translateX(-50%);
+  width: max-content;
+  max-width: calc(100vw - 2rem);
   padding: 0.6rem 1.1rem;
   border: 1px solid var(--line-2);
-  border-radius: var(--r-full);
+  border-radius: var(--r-lg);
   background: var(--surface);
   color: var(--ink);
   font-size: var(--text-sm);
@@ -1300,11 +1541,22 @@ select {
     grid-template-columns: 1fr;
   }
 
+  .schedule-range,
+  .break-row {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .schedule-range .btn,
+  .break-row .btn {
+    grid-column: 1 / -1;
+  }
+
   .rail-card {
     flex-wrap: wrap;
   }
 
   .rail-actions {
+    flex-wrap: wrap;
     width: 100%;
   }
 

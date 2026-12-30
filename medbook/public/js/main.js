@@ -31,6 +31,12 @@ import {
   renderSlotDoctorOptions,
   loadStaffAppointments,
 } from "./views/staff.js";
+import {
+  bindAvailability,
+  clearAvailability,
+  initAvailability,
+  loadAvailability,
+} from "./views/availability.js";
 
 /* ─────────────────────────────  Giao diện sáng / tối  ───────────────────────────── */
 
@@ -67,8 +73,25 @@ const NAV = {
     ["staffAppointments", "Lịch hẹn"],
     ["manageSlots", "Lịch làm việc"],
     ["staffWaitlist", "Danh sách chờ"],
+    ["availabilityView", "Lịch bác sĩ"],
+  ],
+  doctor: [
+    ["availabilityView", "Lịch bác sĩ"],
+    ["shiftsPanel", "Ca hằng tuần"],
+    ["openSlotsPanel", "Mở khung giờ"],
+    ["slotOverviewPanel", "Tổng quan khung giờ"],
+    ["timeOffPanel", "Khoảng nghỉ"],
+    ["affectedPanel", "Lịch hẹn cần xử lý"],
   ],
 };
+
+/** Tiêu đề trang và các màn hình mỗi vai trò được thấy. */
+const ROLE_SCREENS = {
+  patient: { title: "Đặt lịch khám", views: ["patientView"] },
+  staff: { title: "Điều phối trong ngày", views: ["staffView", "availabilityView"] },
+  doctor: { title: "Lịch của bác sĩ", views: ["availabilityView"] },
+};
+const VIEWS = ["patientView", "staffView", "availabilityView"];
 
 function renderNav() {
   const nav = el("nav");
@@ -89,28 +112,31 @@ function renderNav() {
 }
 
 function renderUserShell() {
-  const patient = state.user.role === "patient";
+  const screen = ROLE_SCREENS[state.user.role];
   el("currentName").textContent = state.user.name;
   el("currentUser").textContent = state.user.email;
   el("roleBadge").textContent = roleLabel(state.user.role);
-  el("pageTitle").textContent = patient ? "Đặt lịch khám" : "Điều phối trong ngày";
-  el("patientView").classList.toggle("hidden", !patient);
-  el("staffView").classList.toggle("hidden", patient);
+  el("pageTitle").textContent = screen.title;
+  VIEWS.forEach((id) => el(id).classList.toggle("hidden", !screen.views.includes(id)));
   renderNav();
 }
 
+/** Dữ liệu cần tải cho từng vai trò. */
+const LOADERS = {
+  patient: [loadDoctors, loadMyAppointments, loadMyOffers, loadMyWaitlist],
+  staff: [
+    loadStaffAppointments,
+    loadManageSlots,
+    loadWaitlist,
+    loadOfferActivity,
+    () => loadAvailability(),
+  ],
+  doctor: [() => loadAvailability()],
+};
+
 async function loadAll() {
   el("apiStatus").textContent = "Đang đồng bộ";
-  if (state.user.role === "patient") {
-    await Promise.all([loadDoctors(), loadMyAppointments(), loadMyOffers(), loadMyWaitlist()]);
-  } else {
-    await Promise.all([
-      loadStaffAppointments(),
-      loadManageSlots(),
-      loadWaitlist(),
-      loadOfferActivity(),
-    ]);
-  }
+  await Promise.all(LOADERS[state.user.role].map((load) => load()));
   el("apiStatus").textContent = "Đã kết nối";
 }
 
@@ -119,10 +145,13 @@ async function loadAfterLogin() {
   if (state.user.role === "patient") {
     el("slotList").innerHTML = emptyState("Chọn một bác sĩ để xem khung giờ còn trống.");
   }
-  await loadSpecializations();
-  await loadDoctors();
-  renderSlotDoctorOptions();
-  renderWaitlistForm();
+  if (state.user.role !== "doctor") {
+    await loadSpecializations();
+    await loadDoctors();
+    renderSlotDoctorOptions();
+    renderWaitlistForm();
+  }
+  if (state.user.role !== "patient") await initAvailability();
   await loadAll();
   if (state.user.role === "patient") startOfferPolling();
   else stopOfferPolling();
@@ -144,6 +173,7 @@ function bindEvents() {
   el("loginForm").addEventListener("submit", guard((event) => login(event, loadAfterLogin)));
   el("logoutBtn").addEventListener("click", () => {
     stopOfferPolling();
+    clearAvailability();
     showLogin();
   });
   el("themeToggle").addEventListener("click", toggleTheme);
@@ -167,6 +197,9 @@ function bindEvents() {
   el("refreshOffers").addEventListener("click", guard(loadOfferActivity));
   el("waitlistForm").addEventListener("submit", guard(addToWaitlist));
   el("waitlistSpecialization").addEventListener("change", renderWaitlistDoctors);
+
+  bindAvailability(guard);
+  window.addEventListener("medbook:slots-changed", guard(() => loadAvailability()));
 
   window.addEventListener("medbook:reload", guard(loadAll));
 }

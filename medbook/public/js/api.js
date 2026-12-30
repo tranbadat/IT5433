@@ -39,7 +39,9 @@ export async function api(path, options = {}) {
   if (state.user) headers["X-Demo-User-Id"] = String(state.user.id);
   const response = await fetch(path, { ...options, headers });
   const payload = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(payload.error || "Có lỗi xảy ra");
+  if (!response.ok) {
+    throw Object.assign(new Error(payload.error || "Có lỗi xảy ra"), { status: response.status });
+  }
   return payload.data;
 }
 
