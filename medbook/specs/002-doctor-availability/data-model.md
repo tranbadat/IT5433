@@ -11,6 +11,7 @@ erDiagram
     DOCTORS ||--o{ WORK_SHIFTS : "ca hằng tuần"
     WORK_SHIFTS ||--o{ SHIFT_BREAKS : "giờ nghỉ giữa ca"
     DOCTORS ||--o{ TIME_OFF : "khoảng nghỉ"
+    USERS ||--o{ TIME_OFF : "người khai, người hủy"
     DOCTORS ||--o{ SLOTS : "đã có"
 ```
 
@@ -74,7 +75,10 @@ giữ khóa bác sĩ.
 | `starts_at`, `ends_at` | timestamp | ✗ | Gồm đầu, không gồm cuối; `ends_at > starts_at` |
 | `reason` | varchar(200) | ✓ | Lý do, không bắt buộc |
 | `status` | varchar(20) | ✗ | `active` (mặc định) hoặc `cancelled` |
-| `created_at` | timestamptz | ✗ | `now()` |
+| `created_by` | integer | ✗ | FK → `users(id)`; người khai, lấy từ phiên đăng nhập |
+| `created_at` | timestamptz | ✗ | `now()`; thời điểm khai |
+| `cancelled_by` | integer | ✓ | FK → `users(id)`; người hủy, lấy từ phiên đăng nhập |
+| `cancelled_at` | timestamptz | ✓ | Thời điểm hủy |
 
 ```sql
 create table if not exists time_off (
@@ -84,8 +88,15 @@ create table if not exists time_off (
   ends_at timestamp not null,
   reason varchar(200),
   status varchar(20) not null default 'active' check (status in ('active', 'cancelled')),
+  created_by integer not null references users(id),
   created_at timestamptz not null default now(),
-  check (ends_at > starts_at)
+  cancelled_by integer references users(id),
+  cancelled_at timestamptz,
+  check (ends_at > starts_at),
+  constraint time_off_cancel_recorded check (
+    (status = 'active' and cancelled_by is null and cancelled_at is null)
+    or (status = 'cancelled' and cancelled_by is not null and cancelled_at is not null)
+  )
 );
 create unique index if not exists one_active_time_off_per_period
   on time_off(doctor_id, starts_at, ends_at)
@@ -102,12 +113,15 @@ create unique index if not exists one_active_time_off_per_period
 
 ```text
 [*] → active       : khai nghỉ
-active → cancelled : hủy khi ends_at còn ở tương lai (một câu cập nhật có điều kiện)
+active → cancelled : hủy khi ends_at còn ở tương lai (một câu cập nhật có điều kiện, ghi luôn người hủy và thời điểm)
 cancelled → [*]    : trạng thái cuối
 ```
 
 "Đã kết thúc" không phải trạng thái lưu, mà là `active` có `ends_at <= localtimestamp`: vẫn khóa slot trong quá khứ, không
 hủy được. Sau khi hủy, khai lại đúng khoảng đó được, vì chỉ mục duy nhất chỉ xét dòng `active`.
+
+Hai cột `created_at` và `cancelled_at` là thời điểm thật (`timestamptz`), khác `starts_at` và `ends_at` là giờ trên lịch. Không cột
+nào về người khai được cập nhật sau khi thêm. Ảnh hưởng của khóa ngoại tới `users` nằm ở DA-R-21.
 
 ## 4. `users` — thêm vai trò bác sĩ
 
@@ -130,7 +144,7 @@ Tài khoản mẫu (mật khẩu `demo123`), chỉ chèn khi email chưa có:
 Không tạo sẵn ca hay khoảng nghỉ, để dữ liệu mẫu không làm đổi kết quả của test cũ (DA-FR-029).
 
 `resetData()` thêm `time_off, shift_breaks, work_shifts` vào đầu danh sách `truncate`. Mệnh đề `cascade` vốn đã kéo theo ba
-bảng này, nhưng liệt kê rõ để người đọc không phải suy ra.
+bảng này (qua cả `doctors` lẫn `users`), nhưng liệt kê rõ để người đọc không phải suy ra.
 
 ## 5. Giá trị suy ra, không lưu
 
@@ -138,7 +152,8 @@ bảng này, nhưng liệt kê rõ để người đọc không phải suy ra.
 | --- | --- |
 | Slot bị khóa do nghỉ | `blockedByTimeOff("s")`, DA-R-02 |
 | Tình trạng khung giờ (`available`, `booked`, `blocked`, `timeOff`) | DA-R-17 |
-| Lịch hẹn bị ảnh hưởng | Lịch hẹn `booked`/`confirmed` có slot thỏa `overlapsTimeOff`. Tính mỗi lần đọc nên tự biến mất khi lịch hẹn hoặc khoảng nghỉ bị hủy (DA-AC-5.3) |
+| Lịch hẹn bị ảnh hưởng | Lịch hẹn `booked`/`confirmed` có slot thỏa `overlapsTimeOff`. Tính mỗi lần đọc nên tự biến mất khi lịch hẹn hoặc khoảng nghỉ bị hủy (DA-AC-5.3). Tổng quan lấy từ hôm nay (DA-BR-25) |
+| Bản lịch cho đồng nghiệp | Dựng từ danh sách trường cho phép, DA-R-22 |
 
 ## 6. Quy tắc và nơi chịu trách nhiệm
 
@@ -158,9 +173,15 @@ Mỗi quy tắc có một nơi thực thi chính. Cột cuối là lớp phòng 
 | DA-BR-11 | Không có mã nào so slot với ca khi đặt lịch; sửa ca không ghi vào `slots` | — |
 | DA-BR-12 | `availabilityService.declareTimeOff` | Khóa S/X |
 | DA-BR-13 | `offerService.triggerForSlot` | `timeOffSql.js` |
-| DA-BR-14 | `offerRepository.supersedeBlockedByTimeOff` | `acceptOffer` kiểm lại |
+| DA-BR-14 | `offerRepository.supersedeBlockedByTimeOff`, gọi từ `declareTimeOff` và `slotService.updateSlot` | `acceptOffer` kiểm lại |
 | DA-BR-15 | `openSlots` và `cancelTimeOff` không gọi `triggerForSlot` | — |
-| DA-BR-16 | `availabilityService.resolveDoctorId`; `cancelAppointment` cho phần lịch hẹn | `requireRole` ở route |
+| DA-BR-16 | `availabilityService.resolveEditableDoctorId`; `cancelAppointment` cho phần lịch hẹn | `requireRole` ở route |
 | DA-BR-17 | `current_date`, `localtimestamp` trong repository | — |
 | DA-BR-19 | `slotService.createSlot`, `slotService.updateSlot` | — |
 | DA-BR-20 | `availabilityService.declareTimeOff`, `cancelTimeOff` | `one_active_time_off_per_period` |
+| DA-BR-21 | `availabilityService.resolveViewTarget`, `toColleagueTimeOff` | `requireRole` ở route chặn bệnh nhân |
+| DA-BR-22 | `availabilityService.declareTimeOff`, `cancelTimeOff` truyền `user.id` | `created_by not null`, `time_off_cancel_recorded`, khóa ngoại |
+| DA-BR-23 | Biểu thức `case` trong `availabilityRepository.listSlotStates` | — |
+| DA-BR-24 | `availabilityRepository.insertPlannedSlots` | — |
+| DA-BR-25 | `availabilityRepository.listAffectedAppointments` | — |
+| DA-BR-26 | `availabilityService.saveShift` thay cả cụm trong một giao dịch | Khóa X trên bác sĩ |

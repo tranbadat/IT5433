@@ -1,6 +1,6 @@
 # Phase 0 Research: Quản lý lịch làm việc và thời gian nghỉ của bác sĩ
 
-**Đầu vào**: [spec.md](./spec.md) (DA-FR-001…031, DA-BR-01…20), constitution v1.1.0, mã nguồn ngày 2026-12-30.
+**Đầu vào**: [spec.md](./spec.md) (DA-FR-001…035, DA-BR-01…26, sau clarify vòng 2), constitution v1.1.0, mã nguồn ngày 2026-12-30.
 
 **Quy ước mã**: `DA-R-nn` là quyết định thiết kế trong tài liệu này. "Slot" là khung giờ, "ca" là ca làm việc.
 
@@ -139,7 +139,7 @@ Hai bệnh nhân đặt hai slot khác nhau của cùng bác sĩ vẫn chạy so
 | 8 | `POST /api/slots` | X | thêm slot → kiểm nghỉ (bị khóa thì rollback) | nay nằm trong giao dịch |
 | 9 | `PUT /api/slots/:id` | X | slot X → đếm lịch hẹn → sửa → kiểm nghỉ → đóng đề xuất theo `id` | nay nằm trong giao dịch |
 | 10 | Khai nghỉ | X | thêm khoảng nghỉ → đóng đề xuất theo `id` → đọc lịch hẹn bị ảnh hưởng | mới |
-| 11 | Hủy khoảng nghỉ | — | một câu cập nhật có điều kiện | mới |
+| 11 | Hủy khoảng nghỉ | — | một câu cập nhật có điều kiện, ghi luôn người hủy | mới |
 | 12 | Mở khung giờ | X | đọc ca → thêm slot | mới |
 | 13 | Thêm, sửa, xóa ca | X | dòng ca và giờ nghỉ giữa ca | mới |
 | 14 | Nhân viên thêm danh sách chờ | khóa FK tự động | không giữ gì khác | không đổi |
@@ -150,7 +150,7 @@ Hai bệnh nhân đặt hai slot khác nhau của cùng bác sĩ vẫn chạy so
    thể nằm trong vòng tại bước đó. Không luồng nào nâng S lên X.
 2. Luồng giữ X (8, 9, 10, 12, 13) không chạy cùng lúc với luồng giữ S (1, 2, 3) hay X khác của cùng bác sĩ. Vì vậy thứ tự
    "slot rồi đề xuất" ở luồng 9 không va với "đề xuất rồi slot" ở luồng 2.
-3. Còn lại các luồng không khóa bác sĩ. Luồng 5 và 11 chỉ khóa một dòng. Luồng 6 và 7 chỉ giữ đề xuất và không chờ gì
+3. Còn lại các luồng không khóa bác sĩ. Luồng 5 và 11 chỉ khóa một dòng nghiệp vụ. Luồng 6 và 7 chỉ giữ đề xuất và không chờ gì
    khác ngoài đề xuất; luồng 7, 9 và 10 cùng khóa theo `id` tăng dần nên không chờ chéo. Luồng 4 giữ lịch hẹn rồi chờ
    slot; không luồng nào giữ slot mà chờ khóa dòng lịch hẹn (luồng 9 chỉ đếm, không khóa).
 4. Các luồng S với nhau: 2 giữ đề xuất rồi chờ slot. Luồng 3 giữ slot; nếu slot đã có đề xuất đang mở thì nó dừng ngay,
@@ -159,6 +159,11 @@ Hai bệnh nhân đặt hai slot khác nhau của cùng bác sĩ vẫn chạy so
 *Đã thử*: 200 lượt, mỗi lượt 15 thao tác trộn các luồng 1–4, 6–10, 12, 13 trên cùng một bác sĩ: 0 bế tắc, 0 vi phạm bất biến
 (không còn đề xuất mở trên slot bị khóa, đúng một ca được lưu, không slot trống nào đang có lịch hẹn). Bế tắc giữa luồng 7
 và 10 khi không sắp `id` là suy luận, **chưa tái hiện**; việc sắp thứ tự gần như không tốn gì nên vẫn làm.
+
+**Khóa phụ do khóa ngoại tới `users`** (DA-R-21): luồng 10 và 11 còn lấy khóa `KEY SHARE` trên dòng tài khoản của người khai hoặc
+người hủy. Khóa này không chặn nhau và không chặn cập nhật thường trên `users`; ứng dụng không có luồng nào xóa tài khoản hay đổi
+`id`. Vì vậy lập luận trên không đổi. *Đã thử*: khi một giao dịch khai nghỉ chưa commit, `update users set name = …` trên chính tài
+khoản đó vẫn chạy ngay; chạy lại 200 lượt trộn 15 thao tác với cột mới: 0 bế tắc, 0 vi phạm.
 
 **Hệ quả tốt**: luồng 9 đóng luôn khe hở HT-GAP-10. Response không đổi.
 
@@ -319,8 +324,8 @@ còn thấy lời mời vô hiệu.
 2. Một câu SQL nhận ba mảng `$2::date[], $3::time[], $4::time[]` qua `unnest`, phân loại từng ứng viên rồi chèn loại
    `created`. Nhiều nhất 31 ngày × 144 khung = 4.464 dòng.
 
-Lý do bỏ qua, mỗi ứng viên tính **một** lần theo thứ tự: `past` → `timeOff` → `overlap`. Spec không nêu thứ tự khi một khung
-có nhiều lý do, nên đây là **AI đề xuất, chờ nhóm xác nhận** (DA-R-20).
+Lý do bỏ qua, mỗi ứng viên tính **một** lần theo thứ tự: `past` → `timeOff` → `overlap`. Thứ tự
+này nhóm 11 đã chấp nhận (DA-Q-12 (b), DA-BR-24).
 
 "Bây giờ" là `localtimestamp`, "hôm nay" là `current_date`, đều từ DB chạy UTC (DA-BR-17).
 
@@ -339,16 +344,17 @@ kèm một lượt tạo tay: không có slot chồng nào do chức năng mở 
 (b) cột `jsonb` trên ca: bớt một bảng, mất ràng buộc chống chồng ở DB.
 
 **Đánh đổi đã chấp nhận**: hai người cùng sửa một ca thì người gửi sau thắng. Kết quả luôn hợp lệ nhưng thay đổi của người
-trước có thể mất. Spec không yêu cầu phát hiện trường hợp này.
+trước có thể mất. Nhóm 11 đã chấp nhận (DA-Q-12 (f), DA-BR-26).
 
 ### DA-R-15 — Thiết kế API
 
 **Quyết định**: bảy endpoint dưới tiền tố `/api/availability` (xem [contracts](./contracts/availability-api.md)). Chỉ vai trò
 `doctor` và `staff` được gọi.
 
-- Bác sĩ: mã bác sĩ lấy từ tài khoản. Gửi kèm `doctorId` khác của mình → 403.
-- Nhân viên: bắt buộc nêu `doctorId`, kể cả khi sửa hoặc hủy một mục đã có mã, theo đúng chữ của DA-FR-031. Mục không thuộc
-  bác sĩ đã nêu → 404.
+- Bác sĩ: mã bác sĩ lấy từ tài khoản. Với thao tác ghi, gửi kèm `doctorId` khác của mình → 403. Với `GET`, đó là xem lịch đồng
+  nghiệp (DA-R-22).
+- Nhân viên: bắt buộc nêu `doctorId` ở mọi yêu cầu, kể cả khi sửa hoặc hủy một mục đã có mã (DA-FR-031, DA-Q-12 (e)). Mục không
+  thuộc bác sĩ đã nêu → 404.
 
 **Phương án khác**: đặt mã bác sĩ trên đường dẫn `/api/doctors/:id/availability/...`. Rõ ràng hơn với nhân viên, nhưng thiếu
 mã thì thành 404 "Không tìm thấy API" thay vì báo thiếu bác sĩ, và chen vào tiền tố của endpoint cũ.
@@ -367,7 +373,7 @@ trước bộ xử lý lỗi chung. Lỗi không có `statusCode` → 500 `Lỗi
 
 Bốn tình trạng, xét theo thứ tự: có lịch hẹn hoạt động → `booked`; bị khoảng nghỉ trùm → `timeOff`; `slots.status = 'booked'`
 → `blocked`; còn lại → `available`. Thêm cờ `inTimeOff` để khung giờ có lịch hẹn nằm trong khoảng nghỉ vẫn nhận ra được.
-Spec không nêu thứ tự ưu tiên khi một khung thuộc hai tình trạng: **AI đề xuất, chờ nhóm xác nhận**.
+Nhóm 11 đã chấp nhận thứ tự này (DA-Q-12 (a), DA-BR-23).
 
 **Phương án khác**: cho `timeOff` đứng trước `booked`. Bị loại vì bác sĩ sẽ không thấy khung giờ đó còn bệnh nhân.
 
@@ -377,7 +383,8 @@ Spec không nêu thứ tự ưu tiên khi một khung thuộc hai tình trạng:
 
 **Quyết định**: một `<section id="availabilityView" class="view">` dùng chung, vẽ bởi `public/js/views/availability.js`.
 
-- Bác sĩ: chỉ thấy màn hình này. `main.js` đổi từ "patient hay không" sang tra theo vai trò; `NAV` thêm mục `doctor`.
+- Bác sĩ: chỉ thấy màn hình này. `main.js` đổi từ "patient hay không" sang tra theo vai trò; `NAV` thêm mục `doctor`. Ô chọn bác
+  sĩ mặc định là chính mình; chọn đồng nghiệp thì màn hình chuyển sang chỉ xem (DA-R-22).
 - Nhân viên: thấy nó bên dưới màn hình cũ, có ô chọn bác sĩ. Giá trị ban đầu là "Chọn bác sĩ", không tự chọn hộ
   (DA-FR-031).
 - Dùng lại `panel`, `newslot`, `field`, `chip`, `renderRail`, `statbar`. Chỉ thêm CSS cho hàng nhập giờ nghỉ.
@@ -397,17 +404,77 @@ manifest chỉ được có dòng thêm.
 
 **Phương án khác**: mở rộng script cũ để đọc cả hai bộ mã. Một lỗi khi sửa có thể làm yếu cổng đang bảo vệ chức năng cũ.
 
-### DA-R-20 — Điểm spec để ngỏ: AI đề xuất, chờ nhóm xác nhận
+### DA-R-20 — Các điểm từng để ngỏ: đã chốt
 
-| # | Nội dung | Giá trị dùng trong thiết kế |
-| ---: | --- | --- |
-| 1 | Bác sĩ có xem được lịch, khoảng nghỉ, lý do nghỉ của bác sĩ khác không (`[CẦN XÁC NHẬN]` trong spec) | Không: 403 |
-| 2 | Có lưu ai khai và ai hủy khoảng nghỉ không | Không lưu |
-| 3 | Danh sách slot cũ của nhân viên có hiện tình trạng khóa không | Không; vẫn trả `status` trong DB |
-| 4 | Thứ tự lý do bỏ qua khi mở khung giờ | Đã qua giờ → nghỉ → chồng khung giờ |
-| 5 | Thứ tự bốn tình trạng khi một khung giờ thuộc nhiều tình trạng | Xem DA-R-17 |
-| 6 | Danh sách lịch hẹn bị ảnh hưởng ở tổng quan phủ khoảng ngày nào | Mọi lịch hẹn từ hôm nay trở đi, không phụ thuộc khoảng ngày đang xem |
-| 7 | Nhân viên sửa giờ khiến slot đang có đề xuất rơi vào khoảng nghỉ | Đóng đề xuất, theo câu tổng quát của DA-FR-023 |
+Bản trước của mục này liệt kê bảy điểm AI đề xuất và chờ xác nhận. Nhóm 11 đã trả lời ngày 2026-12-30 (clarify vòng 2).
+
+| # | Nội dung | AI đề xuất | Nhóm 11 chốt | Mã |
+| ---: | --- | --- | --- | --- |
+| 1 | Bác sĩ xem lịch của bác sĩ khác | Không cho xem | **Khác**: xem được, ẩn lý do nghỉ | DA-Q-09 → DA-R-22 |
+| 2 | Lưu ai khai và ai hủy khoảng nghỉ | Không lưu | **Khác**: có lưu và hiển thị | DA-Q-10 → DA-R-21 |
+| 3 | Danh sách slot cũ của nhân viên có hiện tình trạng khóa không | Không; vẫn trả `status` trong DB | Theo DA-FR-029, không cần hỏi riêng | DA-R-17 |
+| 4 | Thứ tự lý do bỏ qua khi mở khung giờ | Đã qua giờ → nghỉ → chồng | Theo | DA-Q-12 (b) |
+| 5 | Thứ tự bốn tình trạng khung giờ | Lịch hẹn → nghỉ → chặn → trống | Theo | DA-Q-12 (a) |
+| 6 | Phạm vi ngày của lịch hẹn cần xử lý | Từ hôm nay, không phụ thuộc ngày đang xem | Theo | DA-Q-12 (d) |
+| 7 | Nhân viên sửa giờ khiến slot có đề xuất rơi vào khoảng nghỉ | Đóng đề xuất ngay | Theo | DA-Q-11 |
+
+Phần nào của điểm 1 và 2 do AI diễn giải thêm được ghi ở cột nguồn của DA-BR-21 và DA-BR-22 trong spec.
+
+### DA-R-21 — Lưu người khai, người hủy và hiện khoảng nghỉ đã hủy (DA-FR-033, DA-FR-034)
+
+**Quyết định**: thêm bốn thông tin ngay trên bảng `time_off`: `created_by` (bắt buộc) và `created_at`, `cancelled_by` và
+`cancelled_at`. Hai cột `*_by` là khóa ngoại tới `users(id)`. Ràng buộc `time_off_cancel_recorded` buộc dòng `active` không có người
+hủy và dòng `cancelled` có đủ người hủy, thời điểm hủy.
+
+- Service truyền `user.id` của phiên đăng nhập. Không đọc trường nào về người khai, người hủy từ body.
+- Việc hủy vẫn là **một** câu cập nhật có điều kiện, nên người hủy luôn là người của lần hủy thành công:
+
+  ```sql
+  update time_off set status = 'cancelled', cancelled_by = $2, cancelled_at = now()
+  where id = $1 and doctor_id = $3 and status = 'active' and ends_at > localtimestamp
+  returning id
+  ```
+
+- `GET` trả một danh sách `timeOff` có `status`. Khoảng còn hiệu lực lấy theo `ends_at > least(from, bây giờ)`; khoảng đã hủy chỉ lấy
+  khi có phần chung với `from`–`to`, để danh sách không dài mãi.
+- Trả `{ name, role }` của người khai và người hủy, không trả `id` hay email.
+
+| Phương án | Ưu | Nhược |
+| --- | --- | --- |
+| **A. Cột trên `time_off`** | Không thêm bảng; ràng buộc DB kiểm được | Chỉ ghi được một lần khai, một lần hủy (đủ, vì khoảng nghỉ không sửa được) |
+| B. Bảng nhật ký `time_off_events` | Mở rộng được cho ca và khung giờ | Thêm bảng và phép ghép cho nhu cầu chưa có (ngoài phạm vi trong spec) |
+| C. Lưu tên dạng chữ | Không cần khóa ngoại | Không truy ngược được tài khoản; dữ liệu lặp |
+
+Cách hiện khoảng nghỉ đã hủy, phương án khác: tham số `includeCancelled` hoặc endpoint lịch sử riêng. Bị loại vì giao diện luôn cần
+cả hai.
+
+**Ảnh hưởng của khóa ngoại tới `users`** — *Đã thử* ngày 2026-12-30 trên `medbook_plan` (tạo lại rồi xóa):
+
+| Lo ngại | Kết quả |
+| --- | --- |
+| `resetData()` truncate `users` | `truncate … cascade` có sẵn kéo theo `time_off`, kể cả khi không liệt kê bảng này |
+| Test xóa schema (`drop schema public cascade`) | Chạy được, tạo lại được |
+| Nạp lại dữ liệu mẫu khi tài khoản đang được tham chiếu | `on conflict do update` chạy bình thường |
+| Tập khóa trả về của tài khoản cũ | Không đổi, vì không thêm cột nào vào `users` ngoài `doctor_id` (DA-R-09) |
+| Thiếu người khai; tài khoản lạ; hủy mà không ghi người hủy; còn hiệu lực mà có người hủy | Bị chặn: `23502`, `23503`, `23514`, `23514` |
+| Hai người cùng hủy, 100 lượt | Luôn đúng một lần thành công, người hủy lưu lại khớp lần đó |
+
+154 test cũ đạt trên bản sao có các cột này.
+
+### DA-R-22 — Xem lịch đồng nghiệp (DA-FR-032)
+
+**Quyết định**: dùng lại `GET /api/availability`. Khi bác sĩ nêu `doctorId` của người khác, service trả bản rút gọn: `doctor`, `from`,
+`to`, `canEdit: false`, `shifts` và `timeOff` chỉ gồm khoảng còn hiệu lực. Không có khóa `slots` và `affectedAppointments`.
+
+- Tách hàm quyền thành hai: `resolveEditableDoctorId` cho thao tác ghi (người khác → 403) và `resolveViewTarget` cho `GET`
+  (trả thêm `isColleague`). Tên hàm nói rõ quyền, nên khó gọi nhầm ở luồng ghi.
+- Bản rút gọn được **dựng từ danh sách trường cho phép** (`toColleagueTimeOff`), không phải xóa trường khỏi bản đầy đủ. Trường
+  thêm vào sau này mặc định không lộ cho đồng nghiệp.
+- Với đồng nghiệp, service không chạy truy vấn khung giờ và lịch hẹn.
+- Bác sĩ nêu mã bác sĩ không tồn tại ở `GET` → 404.
+
+**Phương án khác**: (a) endpoint riêng `/api/availability/colleagues/:id`: tách bạch hơn, nhưng thêm một đường và lặp phần đọc ca;
+(b) trả bản đầy đủ và để giao diện giấu lý do: bị loại vì lý do nghỉ vẫn nằm trong response, trái DA-FR-032.
 
 ## 3. Môi trường
 

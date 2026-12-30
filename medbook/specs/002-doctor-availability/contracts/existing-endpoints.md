@@ -24,7 +24,8 @@ Thứ tự lỗi, 409 mới luôn đứng cuối:
 | | 6. **409 mới** |
 
 Không bị từ chối: `status: "booked"` (chặn giờ), chỉ sửa giờ, khung giờ chỉ chạm biên khoảng nghỉ. HT-GAP-07 (`id` trong body
-ghi đè `id` trên đường dẫn) giữ nguyên, và điều kiện 409 xét đúng khung giờ bị ghi.
+ghi đè `id` trên đường dẫn) giữ nguyên, và điều kiện 409 xét đúng khung giờ bị ghi. Các lỗi cũ, kể cả lỗi 500 khi ngày giờ sai
+định dạng, giữ nguyên thông báo (DA-Q-12 (c), DA-AC-4.17).
 
 ## 2. Kết quả thay đổi do khoảng nghỉ, hợp đồng không đổi
 
@@ -35,7 +36,7 @@ ghi đè `id` trên đường dẫn) giữ nguyên, và điều kiện 409 xét 
 | `POST /api/appointments` | Khung giờ bị khóa → 409 `Khung giờ đã được đặt`, giống hệt khung giờ đã có người đặt |
 | `POST /api/appointments/:id/cancel` | Response không đổi; không tạo đề xuất nếu khung giờ bị khóa |
 | `POST /api/offers/:id/accept` | Khung giờ bị khóa → 409; đề xuất đã `superseded` → `Đề xuất đã hết hạn hoặc không còn hiệu lực` |
-| `PUT /api/slots/:id` chỉ sửa giờ | Vẫn 200; nếu giờ mới rơi vào khoảng nghỉ, đề xuất đang chờ của khung giờ đó thành `superseded` |
+| `PUT /api/slots/:id` chỉ sửa giờ | Vẫn 200; nếu giờ mới rơi vào khoảng nghỉ, đề xuất đang chờ của khung giờ đó thành `superseded` ngay (DA-Q-11, DA-AC-4.15). Lịch hẹn trên khung giờ bị dời giữ nguyên (DA-AC-4.16) |
 
 `GET /api/slots` của nhân viên **không** đổi: vẫn trả `status` lưu trong DB, chỉ gồm `available` và `booked`.
 
