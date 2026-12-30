@@ -373,3 +373,23 @@ test("[DA-FR-029] nhiều yêu cầu sửa và tạo khung giờ hơn số kết
 
   assert.deepEqual([...new Set(statuses(responses))], [200, 201]);
 });
+
+// Phải giữ khóa "for share": khóa ngoại slots.doctor_id tự xin "for key share", vốn cũng chờ "for update".
+// Giữ "for update" ở đây thì test vẫn xanh dù createSlot không hề khóa bác sĩ.
+test("[DA-FR-011] [DA-BR-07] bác sĩ đang bị khóa ⇒ lượt nhân viên tạo tay khung giờ phải chờ rồi mới được lưu", async () => {
+  const date = await nextWeekday(WEEKDAY.MON);
+  const body = { doctorId: DOCTORS.HUNG, date, ...NINE };
+
+  let pending;
+  await withTransaction(async (client) => {
+    await client.query("select id from doctors where id = $1 for share", [DOCTORS.HUNG]);
+    pending = api("POST", "/api/slots", { as: USERS.MAI, body });
+    await waitForLockWaiters(1);
+  });
+  const response = await pending;
+
+  assert.equal(response.status, 201, response.text);
+  assert.deepEqual(await sql("select id from slots where doctor_id = $1 and date = $2", [DOCTORS.HUNG, date]), [
+    { id: response.body.data.id },
+  ]);
+});

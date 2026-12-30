@@ -42,6 +42,19 @@ test("[DA-FR-030] body không phải JSON hợp lệ ⇒ 400 tiếng Việt, kh�
   assert.deepEqual(await snapshotDoctor(DOCTORS.HUNG), before);
 });
 
+test("[DA-FR-030] body khai nén sai hoặc kiểu nén không hỗ trợ ⇒ thông báo tiếng Việt, không lộ lỗi giải nén", async () => {
+  const doctor = await doctorUserId(DOCTORS.HUNG);
+  const rawBody = JSON.stringify({ weekday: WEEKDAY.MON, startTime: "08:00", endTime: "12:00" });
+
+  for (const [encoding, status] of [["gzip", 400], ["deflate", 400], ["unknown", 415]]) {
+    const response = await api("POST", "/api/availability/shifts", {
+      as: doctor, rawBody, headers: { "Content-Encoding": encoding },
+    });
+    assertRejected(response, status, "Dữ liệu gửi lên không đọc được");
+  }
+  assert.deepEqual(await sql("select id from work_shifts"), []);
+});
+
 test("[DA-FR-030] đường dẫn mã hóa hỏng ⇒ 400 tiếng Việt, không lộ thông báo của Express", async () => {
   const response = await api("DELETE", "/api/availability/shifts/%E0%A4%A", { as: USERS.MAI });
   assertRejected(response, 400, "Dữ liệu gửi lên không đọc được");
@@ -121,6 +134,16 @@ test("[DA-AC-1.2] [DA-BR-01] [DA-BR-02] thêm ca 12:00–17:00 chạm biên ca 0
   assert.equal((await shiftsOf(DOCTORS.HUNG)).length, 2);
 });
 
+test("[DA-AC-1.2] [DA-BR-01] [DA-BR-02] thêm ca 08:00–12:00 chạm biên ca 12:00–17:00 đã có ⇒ được nhận", async () => {
+  const doctor = await doctorUserId(DOCTORS.HUNG);
+  await createShift(doctor, { ...MORNING, startTime: "12:00", endTime: "17:00" });
+
+  const earlier = await createShift(doctor, MORNING);
+
+  assert.equal(earlier.status, 201, earlier.text);
+  assert.equal((await shiftsOf(DOCTORS.HUNG)).length, 2);
+});
+
 test("[DA-AC-1.3] [DA-BR-02] thêm hoặc sửa ca thành chồng giờ ca cùng thứ ⇒ 409 nêu ca bị chồng, lịch cũ không đổi", async () => {
   const doctor = await doctorUserId(DOCTORS.HUNG);
   await createShift(doctor, MORNING);
@@ -177,6 +200,17 @@ test("[DA-AC-1.6] [DA-BR-03] giờ nghỉ vượt ra ngoài ca, chồng nhau, ng
     const update = () => updateShift(doctor, shift.id, { ...MORNING, breaks });
     await assertRejectedUnchanged([DOCTORS.HUNG], update, 400, message);
   }
+});
+
+test("[DA-AC-1.6] [DA-BR-03] ba giờ nghỉ mà chỉ cặp sau chồng nhau ⇒ 400 nêu đúng cặp đó, không lưu gì", async () => {
+  const doctor = await doctorUserId(DOCTORS.HUNG);
+  const breaks = [
+    { startTime: "08:30", endTime: "08:45" },
+    { startTime: "10:00", endTime: "10:30" },
+    { startTime: "10:15", endTime: "10:45" },
+  ];
+
+  await rejectShift(doctor, { ...MORNING, breaks }, 400, "Giờ nghỉ 10:15–10:45 chồng với giờ nghỉ 10:00–10:30");
 });
 
 test("[DA-FR-006] [DA-BR-03] sửa ca khiến giờ nghỉ đã có rơi ra ngoài ⇒ 400, ca không đổi", async () => {

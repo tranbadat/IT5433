@@ -96,6 +96,25 @@ test("[DA-FR-035] tài khoản bác sĩ đã được sửa ⇒ nạp lại dữ
   assert.deepEqual(account, { name: "Tên mới", demo_password: "khac" });
 });
 
+test("[DA-FR-035] tài khoản bác sĩ đã đổi email ⇒ nạp lại dữ liệu mẫu không tạo tài khoản thứ hai", async () => {
+  const id = await doctorUserId(DOCTORS.HUNG);
+  await sql("update users set email = 'hung.moi@medbook.local' where id = $1", [id]);
+
+  await migrateAndSeed();
+
+  const accounts = await sql("select id, email from users where doctor_id = $1", [DOCTORS.HUNG]);
+  assert.deepEqual(accounts, [{ id, email: "hung.moi@medbook.local" }]);
+});
+
+test("[DA-FR-035] tài khoản bác sĩ mẫu đã bị xóa ⇒ nạp lại dữ liệu mẫu tạo lại đúng một tài khoản", async () => {
+  await sql("delete from users where doctor_id = $1", [DOCTORS.HUNG]);
+
+  await migrateAndSeed();
+
+  const accounts = await sql("select email from users where doctor_id = $1", [DOCTORS.HUNG]);
+  assert.deepEqual(accounts, [{ email: DOCTOR_EMAILS[DOCTORS.HUNG] }]);
+});
+
 test("[DA-BR-16] cơ sở dữ liệu chặn vai trò lạ và tài khoản bác sĩ không gắn bác sĩ", async () => {
   const insertUser = (email, role, doctorId) =>
     sql("insert into users (name, email, role, doctor_id) values ('X', $1, $2, $3)", [email, role, doctorId]);
