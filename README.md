@@ -17,6 +17,8 @@ tắc của chức năng lịch bác sĩ.
 **Từ khóa:** Spec-Driven Development, Spec-Kit, kiểm thử hồi quy, Human-AI collaboration,
 MedBook, waitlist, doctor availability.
 
+> **Bài tập lớn, nhóm 11, đề F04:** bắt đầu từ [bai-nop/README.md](bai-nop/README.md).
+
 ---
 
 ## 1. Giới thiệu
