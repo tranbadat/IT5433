@@ -55,7 +55,7 @@ Thành viên nhóm 11 trả lời bằng cách chọn trong các phương án AI
   tại. (08) Lượt khám 10–120 phút, mặc định 30 phút; mỗi lần mở tối đa 31 ngày; bỏ phần dư.
   Nguyên văn mô tả của lựa chọn này: "Ghi vào đặc tả là quyết định của nhóm, kèm các giả định nhỏ khác trong
   spec.md." Câu hỏi **không liệt kê** từng giả định nhỏ. Vì vậy DA-BR-01, 02, 06, 07, 09, 10, 13, 14, 18, 20 được chấp
-  nhận theo gói, nhóm chưa xét riêng từng quy tắc.
+  nhận theo gói. Nhóm xem riêng từng quy tắc sau đó, ở DA-Q-14.
 
 ### Session 2026-12-30 (vòng 2, sau khi rà checklist)
 
@@ -82,6 +82,15 @@ các phương án AI nêu.
   - (h) Email các tài khoản bác sĩ được ghi ở màn hình đăng nhập.
   - (i) Lịch hẹn bị dời vào khoảng nghỉ chỉ hiện ở phần tổng quan, không có thông báo riêng.
   - (k) Giao diện theo hệ thống sẵn có.
+
+### Session 2026-12-30 (vòng 3, sau khi viết mã)
+
+Lần analyze cuối (T055) báo hai nhóm quy tắc chưa được nhóm xét riêng. Mã đã chạy theo các quy tắc này trước khi hỏi; câu trả lời
+không làm đổi hành vi nào.
+
+- Q: DA-Q-13 — Phần chi tiết do AI diễn giải ở DA-BR-21, DA-BR-22 và DA-BR-25 có đúng ý nhóm không? → A: Xác nhận cả 3.
+- Q: DA-Q-14 — Nhóm có chấp nhận từng quy tắc DA-BR-01, 02, 06, 07, 09, 10, 13, 14, 18, 20 không, khi mỗi quy tắc được nêu tóm tắt
+  trong câu hỏi? → A: Chấp nhận cả 10.
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -600,35 +609,35 @@ Cột **Nguồn quyết định** dùng các cách ghi sau.
   được chấp nhận chung trong gói DA-Q-04…08, không được hỏi riêng.
 - **AI diễn giải từ câu trả lời**: nhóm chọn hướng, AI viết phần chi tiết của quy tắc; phần chi tiết chưa được hỏi riêng.
 
-DA-Q-01 đến DA-Q-08 thuộc vòng 1, DA-Q-09 đến DA-Q-12 thuộc vòng 2, cùng ngày 2026-12-30.
+DA-Q-01 đến DA-Q-08 thuộc vòng 1, DA-Q-09 đến DA-Q-12 thuộc vòng 2, DA-Q-13 và DA-Q-14 thuộc vòng 3, cùng ngày 2026-12-30.
 
 | Mã | Quy tắc | Nguồn quyết định |
 | --- | --- | --- |
-| **DA-BR-01** | Khoảng giờ gồm giờ bắt đầu và không gồm giờ kết thúc. Hai khoảng chồng nhau khi có phần chung; chỉ chạm biên thì không chồng. | AI đề xuất, nhóm 11 chấp nhận 2026-12-30 (gói DA-Q-04…08, phần giả định nhỏ) |
-| **DA-BR-02** | Ca nằm gọn trong một ngày, giờ kết thúc sau giờ bắt đầu. Giờ muộn nhất là 23:59. Các ca cùng thứ của một bác sĩ không chồng nhau. | AI đề xuất, nhóm 11 chấp nhận 2026-12-30 (gói DA-Q-04…08, phần giả định nhỏ); giờ muộn nhất: DA-Q-12 (g) |
+| **DA-BR-01** | Khoảng giờ gồm giờ bắt đầu và không gồm giờ kết thúc. Hai khoảng chồng nhau khi có phần chung; chỉ chạm biên thì không chồng. | AI đề xuất, nhóm 11 chấp nhận 2026-12-30 (gói DA-Q-04…08, phần giả định nhỏ; xem riêng ở DA-Q-14) |
+| **DA-BR-02** | Ca nằm gọn trong một ngày, giờ kết thúc sau giờ bắt đầu. Giờ muộn nhất là 23:59. Các ca cùng thứ của một bác sĩ không chồng nhau. | AI đề xuất, nhóm 11 chấp nhận 2026-12-30 (gói DA-Q-04…08, phần giả định nhỏ; xem riêng ở DA-Q-14); giờ muộn nhất: DA-Q-12 (g) |
 | **DA-BR-03** | Giờ nghỉ giữa ca nằm trọn trong ca, được chạm biên ca, và không chồng giờ nghỉ khác. Không được sửa ca khiến giờ nghỉ rơi ra ngoài. | Đề (thời gian nghỉ). Cách diễn giải: AI đề xuất, nhóm 11 chấp nhận 2026-12-30, DA-Q-05 |
 | **DA-BR-04** | Độ dài lượt khám là số nguyên từ 10 đến 120 phút, mặc định 30 phút, không dài hơn ca. | AI đề xuất, nhóm 11 chấp nhận 2026-12-30, DA-Q-08; mặc định 30 phút theo dữ liệu mẫu hiện có |
 | **DA-BR-05** | Khung giờ được chia từ đầu mỗi đoạn làm việc liên tục, là phần ca còn lại sau khi trừ giờ nghỉ giữa ca. Phần dư cuối đoạn bị bỏ. | AI đề xuất, nhóm 11 chấp nhận 2026-12-30, DA-Q-08 |
-| **DA-BR-06** | Khoảng nghỉ chỉ loại bỏ khung giờ giao với nó, không làm xê dịch giờ của các khung còn lại. Khai nghỉ trước hay sau khi mở khung giờ đều cho cùng một tập khung giờ đặt được. | AI đề xuất, nhóm 11 chấp nhận 2026-12-30 (gói DA-Q-04…08, phần giả định nhỏ) |
-| **DA-BR-07** | Mở khung giờ không tạo khung giờ chồng với khung giờ đã có và không sửa khung giờ đã có. Khung giờ nhân viên tạo tay được giữ nguyên. | AI đề xuất, nhóm 11 chấp nhận 2026-12-30 (gói DA-Q-04…08, phần giả định nhỏ) |
+| **DA-BR-06** | Khoảng nghỉ chỉ loại bỏ khung giờ giao với nó, không làm xê dịch giờ của các khung còn lại. Khai nghỉ trước hay sau khi mở khung giờ đều cho cùng một tập khung giờ đặt được. | AI đề xuất, nhóm 11 chấp nhận 2026-12-30 (gói DA-Q-04…08, phần giả định nhỏ; xem riêng ở DA-Q-14) |
+| **DA-BR-07** | Mở khung giờ không tạo khung giờ chồng với khung giờ đã có và không sửa khung giờ đã có. Khung giờ nhân viên tạo tay được giữ nguyên. | AI đề xuất, nhóm 11 chấp nhận 2026-12-30 (gói DA-Q-04…08, phần giả định nhỏ; xem riêng ở DA-Q-14) |
 | **DA-BR-08** | Chỉ mở khung giờ từ hôm nay trở đi, mỗi lần tối đa 31 ngày (tính cả ngày đầu và ngày cuối). | AI đề xuất, nhóm 11 chấp nhận 2026-12-30, DA-Q-08 |
-| **DA-BR-09** | Khung giờ giao với khoảng nghỉ, dù chỉ một phần, thì không đặt được. | Đề (ngày nghỉ, thời gian nghỉ). Áp dụng cho phần giao một phần: AI đề xuất, nhóm 11 chấp nhận 2026-12-30 (gói DA-Q-04…08, phần giả định nhỏ) |
-| **DA-BR-10** | Khung giờ bị khóa hay không được xét theo các khoảng nghỉ còn hiệu lực và giờ hiện tại của khung giờ, không phụ thuộc trạng thái trống hay đã đặt. | AI đề xuất, nhóm 11 chấp nhận 2026-12-30 (gói DA-Q-04…08, phần giả định nhỏ); lý do: hủy lịch và nạp dữ liệu mẫu đều tự đổi trạng thái khung giờ |
+| **DA-BR-09** | Khung giờ giao với khoảng nghỉ, dù chỉ một phần, thì không đặt được. | Đề (ngày nghỉ, thời gian nghỉ). Áp dụng cho phần giao một phần: AI đề xuất, nhóm 11 chấp nhận 2026-12-30 (gói DA-Q-04…08, phần giả định nhỏ; xem riêng ở DA-Q-14) |
+| **DA-BR-10** | Khung giờ bị khóa hay không được xét theo các khoảng nghỉ còn hiệu lực và giờ hiện tại của khung giờ, không phụ thuộc trạng thái trống hay đã đặt. | AI đề xuất, nhóm 11 chấp nhận 2026-12-30 (gói DA-Q-04…08, phần giả định nhỏ; xem riêng ở DA-Q-14); lý do: hủy lịch và nạp dữ liệu mẫu đều tự đổi trạng thái khung giờ |
 | **DA-BR-11** | Ca làm việc là khuôn để mở khung giờ, không phải bộ lọc đặt lịch. Khung giờ ngoài ca vẫn đặt được. Đổi ca không đổi khung giờ đã mở. | AI đề xuất, nhóm 11 chấp nhận 2026-12-30, DA-Q-04 |
 | **DA-BR-12** | Khai nghỉ được nhận dù trong khoảng đó có lịch hẹn đang hoạt động. Lịch hẹn giữ nguyên trạng thái, được liệt kê cho người khai và nhân viên. Hệ thống không tự hủy; nhân viên liên hệ bệnh nhân và xử lý. | Nhóm 11 chọn 2026-12-30, DA-Q-02, theo đề xuất của AI |
-| **DA-BR-13** | Hủy lịch hẹn trong khoảng nghỉ không làm khung giờ đặt được trở lại và không kích hoạt danh sách chờ. | Đề (bác sĩ nghỉ thì không nhận khám). Ngoại lệ mới của 001/FR-006: AI đề xuất, nhóm 11 chấp nhận 2026-12-30 (gói DA-Q-04…08, phần giả định nhỏ) |
-| **DA-BR-14** | Đề xuất bị khoảng nghỉ vô hiệu mang trạng thái "không còn hiệu lực", không tính là từ chối hay hết hạn. Bệnh nhân vẫn có thể được mời lại vào khung giờ đó về sau. Áp dụng cả khi khung giờ bị khóa vì nhân viên sửa giờ. | Đã chốt: 001/FR-013 và 001/FR-015. Áp dụng cho khoảng nghỉ: AI đề xuất, nhóm 11 chấp nhận 2026-12-30 (gói DA-Q-04…08, phần giả định nhỏ). Khi nhân viên sửa giờ: nhóm 11 chọn 2026-12-30, DA-Q-11, theo đề xuất của AI |
+| **DA-BR-13** | Hủy lịch hẹn trong khoảng nghỉ không làm khung giờ đặt được trở lại và không kích hoạt danh sách chờ. | Đề (bác sĩ nghỉ thì không nhận khám). Ngoại lệ mới của 001/FR-006: AI đề xuất, nhóm 11 chấp nhận 2026-12-30 (gói DA-Q-04…08, phần giả định nhỏ; xem riêng ở DA-Q-14) |
+| **DA-BR-14** | Đề xuất bị khoảng nghỉ vô hiệu mang trạng thái "không còn hiệu lực", không tính là từ chối hay hết hạn. Bệnh nhân vẫn có thể được mời lại vào khung giờ đó về sau. Áp dụng cả khi khung giờ bị khóa vì nhân viên sửa giờ. | Đã chốt: 001/FR-013 và 001/FR-015. Áp dụng cho khoảng nghỉ: AI đề xuất, nhóm 11 chấp nhận 2026-12-30 (gói DA-Q-04…08, phần giả định nhỏ; xem riêng ở DA-Q-14). Khi nhân viên sửa giờ: nhóm 11 chọn 2026-12-30, DA-Q-11, theo đề xuất của AI |
 | **DA-BR-15** | Mở khung giờ mới và hủy khoảng nghỉ không kích hoạt danh sách chờ. | Khung giờ mới: đã chốt ở 001/FR-006. Hủy khoảng nghỉ: AI đề xuất, nhóm 11 chấp nhận 2026-12-30, DA-Q-06 |
 | **DA-BR-16** | Bác sĩ chỉ thay đổi lịch của mình và không có quyền trên lịch hẹn. Nhân viên xem và thay đổi được lịch của mọi bác sĩ, kể cả phần do bác sĩ tự khai, và phải nêu rõ bác sĩ nào trong mọi yêu cầu. Bệnh nhân không thay đổi được lịch của bác sĩ. | Đã chốt: constitution, ràng buộc kiểm quyền sở hữu. Phạm vi vai trò: nhóm 11 chọn 2026-12-30, DA-Q-01, khác đề xuất của AI. Nêu bác sĩ trong mọi yêu cầu: AI đề xuất, nhóm 11 chấp nhận, DA-Q-12 (e) |
 | **DA-BR-17** | "Hôm nay" và "bây giờ" lấy theo cùng đồng hồ UTC mà chức năng xem khung giờ và danh sách chờ đang dùng. | AI đề xuất, nhóm 11 chấp nhận 2026-12-30, DA-Q-07; liên quan HT-GAP-23 |
-| **DA-BR-18** | Khung giờ cũ có giờ kết thúc không sau giờ bắt đầu được xét theo giờ bắt đầu: nó giao với một khoảng nếu giờ bắt đầu nằm trong khoảng đó. Áp dụng cả khi xét khoảng nghỉ và khi xét chồng giờ lúc mở khung giờ. | AI đề xuất, nhóm 11 chấp nhận 2026-12-30 (gói DA-Q-04…08, phần giả định nhỏ); liên quan HT-GAP-05 |
+| **DA-BR-18** | Khung giờ cũ có giờ kết thúc không sau giờ bắt đầu được xét theo giờ bắt đầu: nó giao với một khoảng nếu giờ bắt đầu nằm trong khoảng đó. Áp dụng cả khi xét khoảng nghỉ và khi xét chồng giờ lúc mở khung giờ. | AI đề xuất, nhóm 11 chấp nhận 2026-12-30 (gói DA-Q-04…08, phần giả định nhỏ; xem riêng ở DA-Q-14); liên quan HT-GAP-05 |
 | **DA-BR-19** | Nhân viên không tạo tay và không đặt về "còn trống" được khung giờ giao với khoảng nghỉ còn hiệu lực của bác sĩ đó. Thứ tự xét: lỗi cũ trước (thiếu trường, trạng thái không hợp lệ, không tìm thấy, đang có lịch hẹn), khoảng nghỉ sau cùng. Chặn giờ và chỉ sửa giờ không bị từ chối. Muốn mở khung giờ thì hủy khoảng nghỉ trước. | Nhóm 11 chọn 2026-12-30, DA-Q-03, khác đề xuất của AI. Thứ tự xét và phạm vi hẹp: suy từ nguyên tắc I của constitution |
-| **DA-BR-20** | Các khoảng nghỉ của một bác sĩ được chồng nhau nhưng không được trùng khớp. Khoảng nghỉ đã kết thúc được giữ làm lịch sử, không hủy được. Không giới hạn số ngày; nghỉ theo giờ kết thúc muộn nhất lúc 23:59. | AI đề xuất, nhóm 11 chấp nhận 2026-12-30 (gói DA-Q-04…08, phần giả định nhỏ); hai giới hạn cuối: DA-Q-12 (g) |
-| **DA-BR-21** | Bác sĩ xem được ca, giờ nghỉ giữa ca và khoảng nghỉ còn hiệu lực của đồng nghiệp, không thấy lý do nghỉ và không thay đổi được gì. Người khai, người hủy, khoảng nghỉ đã hủy, khung giờ và lịch hẹn cũng không được cung cấp. | Được xem, ẩn lý do: nhóm 11 chọn 2026-12-30, DA-Q-09, khác đề xuất của AI. Các phần không cung cấp khác: AI diễn giải từ câu trả lời theo nghĩa hẹp nhất |
-| **DA-BR-22** | Mỗi khoảng nghỉ ghi người khai, người hủy và thời điểm tương ứng, lấy từ tài khoản đang đăng nhập, không sửa được về sau. Chỉ chính bác sĩ đó và nhân viên xem được. Khoảng nghỉ đã hủy vẫn nằm trong danh sách của khoảng ngày liên quan. | Lưu và hiển thị: nhóm 11 chọn 2026-12-30, DA-Q-10, khác đề xuất của AI. Thời điểm, người được xem và việc hiện khoảng nghỉ đã hủy: AI diễn giải từ câu trả lời |
+| **DA-BR-20** | Các khoảng nghỉ của một bác sĩ được chồng nhau nhưng không được trùng khớp. Khoảng nghỉ đã kết thúc được giữ làm lịch sử, không hủy được. Không giới hạn số ngày; nghỉ theo giờ kết thúc muộn nhất lúc 23:59. | AI đề xuất, nhóm 11 chấp nhận 2026-12-30 (gói DA-Q-04…08, phần giả định nhỏ; xem riêng ở DA-Q-14); hai giới hạn cuối: DA-Q-12 (g) |
+| **DA-BR-21** | Bác sĩ xem được ca, giờ nghỉ giữa ca và khoảng nghỉ còn hiệu lực của đồng nghiệp, không thấy lý do nghỉ và không thay đổi được gì. Người khai, người hủy, khoảng nghỉ đã hủy, khung giờ và lịch hẹn cũng không được cung cấp. | Được xem, ẩn lý do: nhóm 11 chọn 2026-12-30, DA-Q-09, khác đề xuất của AI. Các phần không cung cấp khác: AI diễn giải từ câu trả lời theo nghĩa hẹp nhất; nhóm 11 xác nhận 2026-12-30, DA-Q-13 |
+| **DA-BR-22** | Mỗi khoảng nghỉ ghi người khai, người hủy và thời điểm tương ứng, lấy từ tài khoản đang đăng nhập, không sửa được về sau. Chỉ chính bác sĩ đó và nhân viên xem được. Khoảng nghỉ đã hủy vẫn nằm trong danh sách của khoảng ngày liên quan. | Lưu và hiển thị: nhóm 11 chọn 2026-12-30, DA-Q-10, khác đề xuất của AI. Thời điểm, người được xem và việc hiện khoảng nghỉ đã hủy: AI diễn giải từ câu trả lời; nhóm 11 xác nhận 2026-12-30, DA-Q-13 |
 | **DA-BR-23** | Khung giờ thuộc nhiều tình trạng hiện tình trạng đứng trước trong thứ tự: đã có lịch hẹn, khóa do nghỉ, bị nhân viên chặn, còn trống. | AI đề xuất, nhóm 11 chấp nhận 2026-12-30, DA-Q-12 (a) |
 | **DA-BR-24** | Khung giờ dự kiến có nhiều lý do bỏ qua chỉ tính theo lý do đứng trước trong thứ tự: đã tới hoặc đã qua giờ, giao khoảng nghỉ, chồng khung giờ đã có. | AI đề xuất, nhóm 11 chấp nhận 2026-12-30, DA-Q-12 (b) |
-| **DA-BR-25** | Danh sách lịch hẹn cần xử lý ở phần tổng quan gồm lịch hẹn đang hoạt động từ hôm nay trở đi, tính cả các giờ đã qua của hôm nay. Lịch hẹn bị dời vào khoảng nghỉ chỉ hiện ở đây, không có thông báo riêng. Kết quả của một lần khai nghỉ vẫn liệt kê mọi lịch hẹn đang hoạt động trong khoảng vừa khai. | AI đề xuất, nhóm 11 chấp nhận 2026-12-30, DA-Q-12 (d) và (i). Các giờ đã qua của hôm nay và kết quả khai nghỉ: AI diễn giải từ câu trả lời, giữ đúng DA-FR-019 |
+| **DA-BR-25** | Danh sách lịch hẹn cần xử lý ở phần tổng quan gồm lịch hẹn đang hoạt động từ hôm nay trở đi, tính cả các giờ đã qua của hôm nay. Lịch hẹn bị dời vào khoảng nghỉ chỉ hiện ở đây, không có thông báo riêng. Kết quả của một lần khai nghỉ vẫn liệt kê mọi lịch hẹn đang hoạt động trong khoảng vừa khai. | AI đề xuất, nhóm 11 chấp nhận 2026-12-30, DA-Q-12 (d) và (i). Các giờ đã qua của hôm nay và kết quả khai nghỉ: AI diễn giải từ câu trả lời, giữ đúng DA-FR-019; nhóm 11 xác nhận 2026-12-30, DA-Q-13 |
 | **DA-BR-26** | Hai người cùng sửa một ca thì lần gửi sau thay toàn bộ ca, gồm cả giờ nghỉ giữa ca, và không có cảnh báo. | AI đề xuất, nhóm 11 chấp nhận 2026-12-30, DA-Q-12 (f) |
 
 ### Key Entities
@@ -713,6 +722,8 @@ Người trả lời: thành viên nhóm 11, ngày 2026-12-30. Nội dung hỏi 
 | **DA-Q-10** | Lưu người khai và người hủy khoảng nghỉ | Có lưu và hiển thị | Khác | DA-FR-033, DA-FR-034, DA-BR-22 |
 | **DA-Q-11** | Đề xuất trên khung giờ bị nhân viên dời vào khoảng nghỉ | Đóng ngay | Theo | DA-FR-023, DA-BR-14 |
 | **DA-Q-12** | Mười chi tiết còn lại, (a) đến (k) | Chấp nhận tất cả | Theo | (a) DA-FR-026, DA-BR-23; (b) DA-FR-014, DA-BR-24; (c) DA-FR-029, DA-FR-030; (d) DA-FR-027, DA-BR-25; (e) DA-FR-031, DA-BR-16; (f) DA-FR-008, DA-BR-26; (g) DA-FR-005, DA-FR-016, DA-BR-02, DA-BR-20; (h) DA-FR-035; (i) DA-BR-25; (k) Assumptions |
+| **DA-Q-13** | Chi tiết AI diễn giải ở ba quy tắc | Xác nhận cả 3 | Theo | DA-BR-21, DA-BR-22, DA-BR-25 |
+| **DA-Q-14** | Mười quy tắc trước đó nhận theo gói | Chấp nhận cả 10 | Theo | DA-BR-01, 02, 06, 07, 09, 10, 13, 14, 18, 20 |
 
 ## Out of Scope
 

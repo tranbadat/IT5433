@@ -157,8 +157,12 @@ doc/adr/README.md, doc/data-model.md, doc/backend-flows.md, doc/cicd.md, doc/pro
 ```
 
 Không đổi: năm tệp route cũ, `demoAuth.js`, `requireRole.js`, `waitlistService.js`, `waitlistRepository.js`, `tests/api.test.js`,
-`tests/waitlist.test.js`, `tests/regression/*.test.js`, `tests/e2e/fixtures.js`, `tests/helpers/harness.js`,
+`tests/waitlist.test.js`, `tests/regression/*.test.js`, `tests/e2e/fixtures.js`,
 `scripts/check-traceability.js`, `scripts/run-tests.js`.
+
+**Ngoại lệ sau rà soát T055**: `tests/helpers/harness.js` đổi đúng một dòng, từ `app.listen(0)` sang `app.listen(0, "127.0.0.1")`.
+Dòng cũ nghe trên mọi địa chỉ nhưng test gọi qua `127.0.0.1`, nên có lúc trùng cổng với chương trình khác trên máy và test treo. Lỗi có từ
+trước F04; nhóm 11 đồng ý sửa ngày 2026-12-30. Không test cũ nào bị sửa.
 
 **Structure Decision**: giữ cấu trúc ba tầng hiện có. Tính năng gồm một route, một service, một repository; phần dùng chung với
 chức năng cũ chỉ là `timeOffSql.js` và hai hàm khóa bác sĩ.

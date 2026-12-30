@@ -566,3 +566,4 @@ vào khung giờ không có bác sĩ. US5 thêm sau.
 ## Phase 9: Convergence
 
 - [X] T056 Sửa bốn chỗ còn ghi tài khoản bác sĩ mẫu "chỉ chèn khi email chưa có" thành "chỉ chèn khi email chưa có và bác sĩ đó chưa có tài khoản nào", đúng với `seedDoctorAccounts()` ở `src/db/seed.js` từ commit d9983d4: `specs/002-doctor-availability/data-model.md` mục 4, `specs/002-doctor-availability/research.md` DA-R-08, `doc/data-model.md`, `doc/backend-flows.md` per Constitution VII, DA-R-08 (contradicts)
+- [ ] T057 Sửa `tests/helpers/harness.js` để server test chỉ nghe trên `127.0.0.1`, theo ngoại lệ ghi trong plan (CHK007). Xong khi: tệp chỉ khác `main` một dòng; chạy lặp `migration.test.js` 30 lượt không treo; `npm test` xanh.
