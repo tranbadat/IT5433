@@ -1,8 +1,9 @@
 const { httpError } = require("../errors");
 
-// Lỗi do body-parser (có `type`, ví dụ entity.parse.failed) hoặc do đường dẫn mã hóa hỏng.
+// Lỗi do body-parser hoặc do đường dẫn mã hóa hỏng. Nhận ra body-parser bằng `expose` của http-errors, không
+// bằng `type`: lỗi giải nén body không có `type`. Lỗi nghiệp vụ (httpError) không có `expose`.
 function isUnreadableRequest(error) {
-  return Boolean(error.statusCode) && (Boolean(error.type) || error instanceof URIError);
+  return Boolean(error.statusCode) && ("expose" in error || error instanceof URIError);
 }
 
 /**
