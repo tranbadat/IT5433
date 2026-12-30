@@ -68,7 +68,18 @@ const NAV = {
     ["manageSlots", "Lịch làm việc"],
     ["staffWaitlist", "Danh sách chờ"],
   ],
+  doctor: [
+    ["availabilityView", "Lịch bác sĩ"],
+  ],
 };
+
+/** Tiêu đề trang và các màn hình mỗi vai trò được thấy. */
+const ROLE_SCREENS = {
+  patient: { title: "Đặt lịch khám", views: ["patientView"] },
+  staff: { title: "Điều phối trong ngày", views: ["staffView", "availabilityView"] },
+  doctor: { title: "Lịch của bác sĩ", views: ["availabilityView"] },
+};
+const VIEWS = ["patientView", "staffView", "availabilityView"];
 
 function renderNav() {
   const nav = el("nav");
@@ -89,28 +100,30 @@ function renderNav() {
 }
 
 function renderUserShell() {
-  const patient = state.user.role === "patient";
+  const screen = ROLE_SCREENS[state.user.role];
   el("currentName").textContent = state.user.name;
   el("currentUser").textContent = state.user.email;
   el("roleBadge").textContent = roleLabel(state.user.role);
-  el("pageTitle").textContent = patient ? "Đặt lịch khám" : "Điều phối trong ngày";
-  el("patientView").classList.toggle("hidden", !patient);
-  el("staffView").classList.toggle("hidden", patient);
+  el("pageTitle").textContent = screen.title;
+  VIEWS.forEach((id) => el(id).classList.toggle("hidden", !screen.views.includes(id)));
   renderNav();
 }
 
+/** Dữ liệu cần tải cho từng vai trò. */
+const LOADERS = {
+  patient: [loadDoctors, loadMyAppointments, loadMyOffers, loadMyWaitlist],
+  staff: [
+    loadStaffAppointments,
+    loadManageSlots,
+    loadWaitlist,
+    loadOfferActivity,
+  ],
+  doctor: [],
+};
+
 async function loadAll() {
   el("apiStatus").textContent = "Đang đồng bộ";
-  if (state.user.role === "patient") {
-    await Promise.all([loadDoctors(), loadMyAppointments(), loadMyOffers(), loadMyWaitlist()]);
-  } else {
-    await Promise.all([
-      loadStaffAppointments(),
-      loadManageSlots(),
-      loadWaitlist(),
-      loadOfferActivity(),
-    ]);
-  }
+  await Promise.all(LOADERS[state.user.role].map((load) => load()));
   el("apiStatus").textContent = "Đã kết nối";
 }
 
@@ -119,10 +132,12 @@ async function loadAfterLogin() {
   if (state.user.role === "patient") {
     el("slotList").innerHTML = emptyState("Chọn một bác sĩ để xem khung giờ còn trống.");
   }
-  await loadSpecializations();
-  await loadDoctors();
-  renderSlotDoctorOptions();
-  renderWaitlistForm();
+  if (state.user.role !== "doctor") {
+    await loadSpecializations();
+    await loadDoctors();
+    renderSlotDoctorOptions();
+    renderWaitlistForm();
+  }
   await loadAll();
   if (state.user.role === "patient") startOfferPolling();
   else stopOfferPolling();

@@ -599,6 +599,31 @@ select {
   font-size: var(--text-sm);
 }
 
+/* Danh sách tài khoản không có trong ô chọn nhanh */
+.accounts {
+  padding: 0.6rem 0.8rem;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--surface);
+  font-size: var(--text-xs);
+}
+
+.accounts summary {
+  color: var(--ink-2);
+  font-weight: 560;
+  cursor: pointer;
+}
+
+.accounts li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.15rem var(--gap-3);
+  padding-top: 0.45rem;
+  color: var(--muted);
+}
+
 /* ═════════════════════════════  KHUNG APP  ═════════════════════════════ */
 
 .shell {
@@ -749,6 +774,11 @@ select {
   gap: var(--gap-5);
 }
 
+/* Hai màn hình đứng liền nhau (nhân viên) */
+.view:not(.hidden) + .view {
+  margin-top: var(--gap-5);
+}
+
 /* Dải số liệu — cố tình phẳng, không dùng thẻ card, để time rail giữ vai chính */
 .statbar {
   display: flex;
@@ -774,7 +804,7 @@ select {
 
 .cols {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(23rem, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(23rem, 100%), 1fr));
   gap: var(--gap-5);
   align-items: start;
 }
@@ -1162,9 +1192,11 @@ select {
   bottom: 1.75rem;
   z-index: 50;
   transform: translateX(-50%);
+  width: max-content;
+  max-width: calc(100vw - 2rem);
   padding: 0.6rem 1.1rem;
   border: 1px solid var(--line-2);
-  border-radius: var(--r-full);
+  border-radius: var(--r-lg);
   background: var(--surface);
   color: var(--ink);
   font-size: var(--text-sm);
@@ -1305,6 +1337,7 @@ select {
   }
 
   .rail-actions {
+    flex-wrap: wrap;
     width: 100%;
   }
 

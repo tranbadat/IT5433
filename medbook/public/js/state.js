@@ -9,6 +9,7 @@ export const state = {
 export const labels = {
   patient: "Bệnh nhân",
   staff: "Nhân viên",
+  doctor: "Bác sĩ",
   booked: "Chờ xác nhận",
   confirmed: "Đã xác nhận",
   cancelled: "Đã hủy",

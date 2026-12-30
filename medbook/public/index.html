@@ -36,7 +36,8 @@
           <h1>Mỗi khung giờ<br />chỉ thuộc về một người.</h1>
           <p class="lede">
             Bệnh nhân tìm bác sĩ và giữ chỗ. Nhân viên xác nhận, điều chỉnh lịch
-            làm việc trong ngày. Dữ liệu mẫu đã sẵn sàng để thao tác ngay.
+            làm việc trong ngày. Bác sĩ khai ca và khoảng nghỉ của mình. Dữ liệu
+            mẫu đã sẵn sàng để thao tác ngay.
           </p>
         </div>
 
@@ -66,8 +67,8 @@
         </ol>
 
         <dl class="auth-facts">
-          <div><dt>Vai trò</dt><dd>2</dd></div>
-          <div><dt>Tài khoản demo</dt><dd>8</dd></div>
+          <div><dt>Vai trò</dt><dd>3</dd></div>
+          <div><dt>Tài khoản demo</dt><dd>14</dd></div>
           <div><dt>Kết nối ngoài</dt><dd>0</dd></div>
         </dl>
       </div>
@@ -103,6 +104,19 @@
           <p class="field-note">
             Mật khẩu chung cho mọi tài khoản demo: <code>demo123</code>
           </p>
+
+          <!-- Tài khoản bác sĩ không nằm trong ô chọn nhanh (giữ đúng 8 tài khoản cũ) nên ghi ở đây. -->
+          <details id="doctorAccounts" class="accounts" open>
+            <summary>Tài khoản bác sĩ</summary>
+            <ul>
+              <li><span>BS. Phạm Mạnh Hùng</span><code>hung.bs@medbook.local</code></li>
+              <li><span>BS. Nguyễn Thu Mai</span><code>mai.bs@medbook.local</code></li>
+              <li><span>BS. Lê Minh Quân</span><code>quan.bs@medbook.local</code></li>
+              <li><span>BS. Hoàng Anh Tuấn</span><code>tuan.bs@medbook.local</code></li>
+              <li><span>BS. Vũ Ngọc Hà</span><code>ha.bs@medbook.local</code></li>
+              <li><span>BS. Đặng Quốc Bảo</span><code>bao.bs@medbook.local</code></li>
+            </ul>
+          </details>
         </form>
       </div>
     </section>
@@ -330,6 +344,10 @@
               <div id="offerActivity" class="rail-wrap"></div>
             </section>
           </div>
+        </section>
+
+        <!-- ───────────  LỊCH BÁC SĨ (bác sĩ và nhân viên)  ─────────── -->
+        <section id="availabilityView" class="view hidden">
         </section>
       </main>
     </div>
