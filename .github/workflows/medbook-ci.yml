@@ -52,14 +52,16 @@ jobs:
       - run: npm ci
       - name: Lint
         run: npm run lint
-      - name: Cổng truy vết — mọi AC/BR của chức năng cũ phải có test, không test nào bị xóa/skip
+      - name: Cổng truy vết — mọi AC/BR của chức năng cũ và của lịch bác sĩ (F04) phải có test, không test nào bị xóa/skip
         run: npm run test:trace
       - name: Lưu ma trận truy vết
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: traceability
-          path: medbook/test-results/traceability.md
+          path: |
+            medbook/test-results/traceability.md
+            medbook/test-results/traceability-availability.md
           if-no-files-found: ignore
 
   regression-api:
@@ -88,8 +90,11 @@ jobs:
           cache: npm
           cache-dependency-path: medbook/package-lock.json
       - run: npm ci
-      - name: Migration smoke (migrate + seed)
+      # Lần thứ hai chạy trên DB đã có dữ liệu, giống lúc app khởi động lại.
+      - name: Migration smoke (migrate + seed, chạy hai lần)
         run: |
+          npm run db:migrate
+          npm run db:seed
           npm run db:migrate
           npm run db:seed
       - name: Chạy TOÀN BỘ test (test gốc + hồi quy + test của tính năng mới) kèm độ phủ code

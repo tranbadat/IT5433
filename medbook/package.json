@@ -11,7 +11,7 @@
     "test": "node scripts/run-tests.js all",
     "test:legacy": "node scripts/run-tests.js legacy",
     "test:regression": "node scripts/run-tests.js regression",
-    "test:trace": "node scripts/check-traceability.js",
+    "test:trace": "node scripts/check-traceability.js && node scripts/check-availability-trace.js",
     "test:e2e": "playwright test",
     "test:coverage": "node scripts/run-tests.js all --experimental-test-coverage",
     "hooks:install": "git config core.hooksPath .githooks"
