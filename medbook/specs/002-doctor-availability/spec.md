@@ -606,8 +606,8 @@ Cột **Nguồn quyết định** dùng các cách ghi sau.
 - **Đã chốt**: quyết định hoặc ràng buộc có sẵn trong repo.
 - **Nhóm 11 chọn**: thành viên nhóm chọn một phương án trong câu hỏi riêng về quy tắc đó.
 - **AI đề xuất, nhóm 11 chấp nhận**: AI viết quy tắc, nhóm chấp nhận. Ghi chú "phần giả định nhỏ" nghĩa là quy tắc
-  được chấp nhận chung trong gói DA-Q-04…08, không được hỏi riêng.
-- **AI diễn giải từ câu trả lời**: nhóm chọn hướng, AI viết phần chi tiết của quy tắc; phần chi tiết chưa được hỏi riêng.
+  được chấp nhận chung trong gói DA-Q-04…08, rồi được nêu lại từng quy tắc ở DA-Q-14.
+- **AI diễn giải từ câu trả lời**: nhóm chọn hướng, AI viết phần chi tiết của quy tắc; phần chi tiết được nhóm xác nhận sau, ở DA-Q-13.
 
 DA-Q-01 đến DA-Q-08 thuộc vòng 1, DA-Q-09 đến DA-Q-12 thuộc vòng 2, DA-Q-13 và DA-Q-14 thuộc vòng 3, cùng ngày 2026-12-30.
 

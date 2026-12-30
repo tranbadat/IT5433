@@ -30,7 +30,8 @@ description: "Task list for Quản lý lịch làm việc và thời gian nghỉ
    test DB chỉ gắn `[DA-BR-*]` hoặc `[DA-FR-*]`, không gắn `[DA-AC-*]`; nếu không, cổng truy vết sẽ tính nhầm là đã có test API.
    Không dùng `.only`, `.skip`, `.todo`.
 3. **Commit theo pha, không commit khi đang đỏ.** Commit của mỗi agent chỉ tạo ở checkpoint, khi các lệnh dưới đều đạt.
-4. **Không sửa test cũ**: `tests/api.test.js`, `tests/waitlist.test.js`, `tests/regression/*.test.js`, các tệp `tests/e2e/*` đã có, `tests/helpers/harness.js`.
+4. **Không sửa test cũ**: `tests/api.test.js`, `tests/waitlist.test.js`, `tests/regression/*.test.js`, các tệp `tests/e2e/*` đã có, `tests/helpers/harness.js`
+   (ngoại lệ duy nhất: một dòng ở T057, nhóm đồng ý ngày 2026-12-30).
 5. **Tài liệu trước, mã sau.** Thấy spec, plan hoặc hợp đồng sai hay thiếu thì dừng, sửa tài liệu qua đúng bước rồi mới sửa mã
    (constitution VII).
 
@@ -50,7 +51,8 @@ npm run lint && npm run test:trace && npm test                                  
 DATABASE_URL=postgres://medbook:medbook@localhost:55432/medbook_test_e2e npm run test:e2e        # mọi pha có giao diện, agent UI
 git diff --stat main -- tests/api.test.js tests/waitlist.test.js 'tests/regression/*.test.js' \
   tests/e2e/auth.spec.js tests/e2e/patient.spec.js tests/e2e/staff.spec.js tests/e2e/theme.spec.js \
-  tests/e2e/timezone.spec.js tests/e2e/fixtures.js tests/helpers/harness.js                     # phải rỗng
+  tests/e2e/timezone.spec.js tests/e2e/fixtures.js                     # phải rỗng
+git diff --stat main -- tests/helpers/harness.js     # chỉ một dòng, của T057
 ```
 
 **Cổng truy vết mới chưa nối vào `npm run test:trace` cho tới T052.** Script ở T002 thoát lỗi khi còn thiếu bất kỳ DA-AC nào, nên nếu
@@ -105,7 +107,7 @@ nào còn thiếu; mã của các story chưa làm được phép thiếu. Cổn
 
 ### Implementation for Foundational
 
-- [X] T009 (BE) Thêm ba bảng, `users.doctor_id`, nới `users_role_check` trong `src/db/migrate.js`; thêm sáu tài khoản bác sĩ (chèn khi email chưa có, đặt sau `setval`, không `do update`) và ba bảng mới vào `truncate` trong `src/db/seed.js`.
+- [X] T009 (BE) Thêm ba bảng, `users.doctor_id`, nới `users_role_check` trong `src/db/migrate.js`; thêm sáu tài khoản bác sĩ (chèn khi email chưa có và bác sĩ chưa có tài khoản nào, đặt sau `setval`, không `do update`) và ba bảng mới vào `truncate` trong `src/db/seed.js`.
   - Mã: DA-FR-025, DA-FR-033, DA-FR-035; DA-BR-02, 03, 04, 20, 22; data-model mục 1–4.
   - Xong khi: T004 xanh; `npm run db:migrate && npm run db:seed` chạy hai lần không lỗi.
 - [X] T010 (BE) Đọc `doctor_id` và lọc `demo-users` trong `src/repositories/userRepository.js`; chỉ bác sĩ có khóa `doctorId`, kể cả ở `listDemoUsers` và `authenticateByHeader`, trong `src/services/authService.js`; **vá lỗ hổng hủy lịch**: `cancelAppointment` trong `src/services/appointmentService.js` chỉ nhận vai trò `patient`, `staff`.
@@ -347,9 +349,12 @@ DA-AC-5.9 đã làm ở T014, T015.
   - Xong khi: không còn lỗi CRITICAL/HIGH; diff của manifest chỉ có dòng thêm; *Cổng pha* và E2E chạy lại xanh.
   - **Kết quả**: hai agent độc lập, không có CRITICAL/HIGH; 2 MEDIUM (test thiếu) và các LOW đáng sửa đã xử lý ở `5de4646`, `a931820`,
     `d9983d4`, `f1d997a`, `3390cf1`. Để lại: header mã người dùng quá lớn trả 500 (HT-GAP-06), hiệu năng mở khung giờ khi bảng lớn.
-- [ ] T055 (RV) Chạy lại `/speckit-analyze`, chạy `/speckit-converge`, rồi lập `specs/002-doctor-availability/checklists/pre-merge.md` bằng `/speckit-checklist` theo mẫu của tính năng 001.
+- [X] T055 (RV) Chạy lại `/speckit-analyze`, chạy `/speckit-converge`, rồi lập `specs/002-doctor-availability/checklists/pre-merge.md` bằng `/speckit-checklist` theo mẫu của tính năng 001.
   - Mã: constitution Gate 1, Gate 3, G8. Chờ T051, T054.
   - Xong khi: spec, plan, tasks và mã khớp nhau; việc còn thiếu do converge thêm vào cuối tệp này đã làm xong; checklist trước merge đạt 100%. Merge là quyết định của người.
+  - **Kết quả**: Gate 1 đạt sau T056 và DA-Q-13, DA-Q-14. Checklist trước merge còn mục mở cần con người, xem `checklists/pre-merge.md`; T055 xong phần
+    của agent, chưa được merge.
+  - Tệp giao diện nêu ở T023, T029, T038, T050 về sau được tách thành sáu tệp `public/js/views/availability*.js`, xem plan.
 
 ---
 
