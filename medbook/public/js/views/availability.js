@@ -10,6 +10,7 @@ import { renderAffectedAppointments, renderSlotOverview } from "./availabilityOv
    toàn bộ lịch rồi giao cho từng khối vẽ phần của mình. */
 
 const ROLES = ["doctor", "staff"];
+const LISTS = ["shiftList", "slotOverview", "timeOffList", "affectedList"];
 
 /** Khoảng ngày đang xem; null thì để máy chủ chọn "hôm nay" theo đồng hồ của DB (DA-BR-17). */
 let range = null;
@@ -34,7 +35,10 @@ function fillDoctorOptions(doctors) {
     : "Mặc định là lịch của bạn. Chọn đồng nghiệp để xem ca và khoảng nghỉ của họ.";
 }
 
-/** Bỏ mọi thứ thuộc về bác sĩ đang xem trước đó, kể cả form đang nhập dở. */
+/**
+ * Bỏ mọi thứ thuộc về bác sĩ đang xem trước đó, kể cả form đang nhập dở. Danh sách được xóa hẳn chứ
+ * không chỉ ẩn, để lý do nghỉ và tên bệnh nhân không nằm lại trong trang của người xem sau.
+ */
 function switchDoctor(doctorId) {
   context.doctorId = doctorId || null;
   loadTurn += 1;
@@ -42,9 +46,17 @@ function switchDoctor(doctorId) {
   el("availabilityBody").classList.add("hidden");
   el("availabilityWho").classList.add("hidden");
   el("availabilityRange").classList.toggle("hidden", !context.doctorId);
+  LISTS.forEach((id) => {
+    el(id).innerHTML = "";
+  });
   resetShiftForm();
   resetOpenSlots();
   resetTimeOff();
+}
+
+/** Gọi khi đăng xuất: xóa dữ liệu và bỏ phản hồi còn đang chờ. */
+export function clearAvailability() {
+  switchDoctor(null);
 }
 
 /** Gọi sau mỗi lần đăng nhập: bác sĩ xem lịch của mình, nhân viên chưa chọn ai. */

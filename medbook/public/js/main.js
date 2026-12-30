@@ -31,7 +31,12 @@ import {
   renderSlotDoctorOptions,
   loadStaffAppointments,
 } from "./views/staff.js";
-import { bindAvailability, initAvailability, loadAvailability } from "./views/availability.js";
+import {
+  bindAvailability,
+  clearAvailability,
+  initAvailability,
+  loadAvailability,
+} from "./views/availability.js";
 
 /* ─────────────────────────────  Giao diện sáng / tối  ───────────────────────────── */
 
@@ -168,6 +173,7 @@ function bindEvents() {
   el("loginForm").addEventListener("submit", guard((event) => login(event, loadAfterLogin)));
   el("logoutBtn").addEventListener("click", () => {
     stopOfferPolling();
+    clearAvailability();
     showLogin();
   });
   el("themeToggle").addEventListener("click", toggleTheme);
