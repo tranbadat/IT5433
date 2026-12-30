@@ -1,4 +1,4 @@
-import { api, escapeHtml, toast } from "../api.js";
+import { api, el, escapeHtml, toast } from "../api.js";
 import { appointmentChip, renderRail } from "../ui.js";
 
 /* Phần dùng chung của các khối trong màn hình lịch bác sĩ. */
@@ -30,6 +30,26 @@ export async function sendChange(method, path, payload = {}) {
     return data;
   } catch (error) {
     if (STALE_STATUSES.includes(error.status)) requestReload();
+    throw error;
+  }
+}
+
+/**
+ * Gửi thao tác làm mất chính nút vừa bấm (xóa ca, hủy khoảng nghỉ), rồi đưa tiêu điểm về tiêu đề
+ * khối. Không làm vậy thì khi danh sách vẽ lại, người dùng bàn phím bị đưa về đầu trang.
+ */
+export async function sendRowChange(button, headingId, method, path) {
+  const isKeyboard = button.matches(":focus-visible");
+  const moveFocus = () => {
+    // Người dùng đã chuyển sang chỗ khác trong lúc chờ thì không giành lại tiêu điểm.
+    if (![button, document.body].includes(document.activeElement)) return;
+    el(headingId).focus({ preventScroll: !isKeyboard });
+  };
+  try {
+    await sendChange(method, path);
+    moveFocus();
+  } catch (error) {
+    if (STALE_STATUSES.includes(error.status)) moveFocus();
     throw error;
   }
 }
