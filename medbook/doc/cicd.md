@@ -46,8 +46,8 @@ Mọi push (mọi nhánh) và mọi Pull Request chạy lại **toàn bộ** cá
 | Truy vết | `static` | Chức năng cũ được test **đủ** | `npm run test:trace`: mọi `HT-AC-*`/`HT-BR-*` có test; không `.skip/.only/.todo`; không test hồi quy nào bị xóa/đổi tên so với `tests/regression/manifest.json` |
 | Truy vết F04 | `static` | Lịch bác sĩ được test **đủ** | Cũng trong `npm run test:trace`, chạy sau cổng trên: mọi `DA-AC-*`/`DA-BR-*` của `specs/002-doctor-availability/spec.md` có test; không `.skip/.only/.todo/.fixme` (`scripts/check-availability-trace.js`) |
 | Migration smoke | `regression-api` | Database khởi tạo được, chạy lại không lỗi | `db:migrate` + `db:seed` thành công **hai lần liên tiếp** |
-| Hồi quy API | `regression-api` | Chức năng cũ vẫn **đúng** | `npm run test:coverage` — 14 test gốc + 107 test `tests/regression/` + 33 test danh sách chờ (`tests/waitlist.test.js`) + 164 test lịch bác sĩ (`tests/availability/`) đều xanh |
-| Hồi quy giao diện | `regression-e2e` | Giao diện cũ vẫn đúng | `npm run test:e2e` (Playwright, Chromium) xanh — 34 test giao diện cũ + 18 test màn hình lịch bác sĩ |
+| Hồi quy API | `regression-api` | Chức năng cũ vẫn **đúng** | `npm run test:coverage` — 14 test gốc + 107 test `tests/regression/` + 33 test danh sách chờ (`tests/waitlist.test.js`) + 170 test lịch bác sĩ (`tests/availability/`) đều xanh |
+| Hồi quy giao diện | `regression-e2e` | Giao diện cũ vẫn đúng | `npm run test:e2e` (Playwright, Chromium) xanh — 34 test giao diện cũ + 29 test màn hình lịch bác sĩ |
 | App smoke | `docker-smoke` | App start được trong Docker | `/health` trả 200 |
 
 ## 5. Biến môi trường demo

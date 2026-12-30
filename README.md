@@ -10,7 +10,7 @@ MedBook theo phương pháp phát triển hướng đặc tả (*Spec-Driven Dev
 và trợ lý Claude Code. (3) Chức năng **quản lý lịch làm việc và thời gian nghỉ của bác sĩ** (F04,
 *doctor availability*), làm theo cùng phương pháp. (4) Bộ **kiểm thử hồi quy** bảo vệ các chức năng
 có sẵn khi thêm chức năng mới. Kho mã chứa đủ mã nguồn, bộ đặc tả và bộ kiểm thử để học viên làm lại
-toàn bộ quy trình. Ở trạng thái hiện tại, bộ kiểm thử gồm 318 test API và 52 test giao diện, phủ
+toàn bộ quy trình. Ở trạng thái hiện tại, bộ kiểm thử gồm 324 test API và 63 test giao diện, phủ
 54/54 tiêu chí chấp nhận và 16/16 quy tắc nghiệp vụ của chức năng cũ, 74/74 tiêu chí và 26/26 quy
 tắc của chức năng lịch bác sĩ.
 
@@ -245,10 +245,10 @@ story, 74 tiêu chí chấp nhận, 35 yêu cầu chức năng, 26 quy tắc ngh
 | --- | --- | ---: | --- |
 | Test gốc | `tests/api.test.js` | 14 | Chức năng cũ, có từ đầu khóa học |
 | Test danh sách chờ | `tests/waitlist.test.js` | 33 | Tiêu chí chấp nhận của chức năng danh sách chờ |
-| Test lịch bác sĩ | `tests/availability/` (8 file) | 164 | Tiêu chí chấp nhận và quy tắc nghiệp vụ của chức năng lịch bác sĩ, gồm kiểm thử đồng thời và nâng cấp cơ sở dữ liệu |
+| Test lịch bác sĩ | `tests/availability/` (8 file) | 170 | Tiêu chí chấp nhận và quy tắc nghiệp vụ của chức năng lịch bác sĩ, gồm kiểm thử đồng thời và nâng cấp cơ sở dữ liệu |
 | Hồi quy API | `tests/regression/` (6 file) | 107 | Mọi tiêu chí chấp nhận và quy tắc nghiệp vụ của chức năng cũ |
 | Hồi quy giao diện | `tests/e2e/` (Playwright, Chromium), 5 file | 34 | Hành vi giao diện của chức năng cũ |
-| Giao diện lịch bác sĩ | `tests/e2e/availability.spec.js` | 18 | Màn hình lịch bác sĩ |
+| Giao diện lịch bác sĩ | `tests/e2e/availability.spec.js` | 29 | Màn hình lịch bác sĩ |
 
 Mỗi test hồi quy gắn mã tiêu chí (`HT-AC-*`) hoặc mã quy tắc (`HT-BR-*`) trong tiêu đề; test lịch bác sĩ
 dùng mã `DA-AC-*`, `DA-BR-*`. Bảng mô tả từng ca kiểm thử hồi quy nằm ở `medbook/doc/test-cases/`.
@@ -322,8 +322,8 @@ export DATABASE_URL="postgres://medbook:medbook@localhost:55432/medbook_test"
 
 npm run lint          # kiểm tra mã
 npm run test:trace    # hai cổng truy vết
-npm test              # 318 test API
-npm run test:e2e      # 52 test giao diện
+npm test              # 324 test API
+npm run test:e2e      # 63 test giao diện
 ```
 
 Trên PowerShell, đặt biến bằng `$env:DATABASE_URL = "postgres://medbook:medbook@localhost:55432/medbook_test"`.
