@@ -18,6 +18,8 @@ const DOCTOR_EMAILS = Object.freeze({
 const WEEKDAY = Object.freeze({ MON: 1, TUE: 2, WED: 3, THU: 4, FRI: 5, SAT: 6, SUN: 7 });
 const MIN_DAYS_AHEAD = 7; // khung giờ mẫu nằm trong 3 ngày tới, cách ra để không va vào
 const CONCURRENT_ROUNDS = 20; // DA-SC-04
+const LOCK_POLL_ATTEMPTS = 200;
+const LOCK_POLL_MS = 10;
 
 // ---- Tài khoản và ngày ----
 async function doctorUserId(doctorId) {
@@ -178,6 +180,19 @@ function assertRejected(response, status, message) {
   assert.deepEqual(response.body, { error: message });
 }
 
+/** Chờ tới khi có đúng `count` phiên đang đợi khóa, để test đồng thời không dựa vào may rủi thời gian. */
+async function waitForLockWaiters(count) {
+  for (let attempt = 0; attempt < LOCK_POLL_ATTEMPTS; attempt += 1) {
+    const [row] = await sql(
+      `select count(*)::int as waiting from pg_stat_activity
+       where datname = current_database() and wait_event_type = 'Lock'`,
+    );
+    if (row.waiting >= count) return;
+    await new Promise((resolve) => setTimeout(resolve, LOCK_POLL_MS));
+  }
+  assert.fail(`không thấy ${count} phiên chờ khóa`);
+}
+
 /** Chạy `count` lượt cùng lúc; `task` nhận số thứ tự lượt. */
 function runConcurrently(count, task) {
   return Promise.all(Array.from({ length: count }, (_, index) => task(index)));
@@ -211,5 +226,6 @@ module.exports = {
   snapshotDoctor,
   slotRanges,
   assertRejected,
+  waitForLockWaiters,
   runConcurrently,
 };
