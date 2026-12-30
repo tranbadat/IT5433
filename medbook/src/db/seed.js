@@ -3,6 +3,9 @@ const { pool } = require("./pool");
 async function resetData() {
   await pool.query(`
     truncate table
+      time_off,
+      shift_breaks,
+      work_shifts,
       appointments,
       slots,
       doctors,
@@ -109,6 +112,24 @@ async function seed(options = {}) {
     select setval('doctors_id_seq', coalesce((select max(id) from doctors), 1));
     select setval('slots_id_seq', coalesce((select max(id) from slots), 1));
     select setval('appointments_id_seq', coalesce((select max(id) from appointments), 1));
+  `);
+
+  // Chạy sau setval vì không nêu id. Chỉ chèn khi email chưa có, không "do update":
+  // khởi động lại không được ghi đè tài khoản người dùng đã sửa (DA-R-08).
+  await pool.query(`
+    insert into users (name, email, demo_password, role, doctor_id)
+    select d.name, account.email, 'demo123', 'doctor', d.id
+    from (values
+      (1, 'hung.bs@medbook.local'),
+      (2, 'mai.bs@medbook.local'),
+      (3, 'quan.bs@medbook.local'),
+      (4, 'tuan.bs@medbook.local'),
+      (5, 'ha.bs@medbook.local'),
+      (6, 'bao.bs@medbook.local')
+    ) as account(doctor_id, email)
+    join doctors d on d.id = account.doctor_id
+    where not exists (select 1 from users u where lower(u.email) = account.email)
+    order by account.doctor_id;
   `);
 }
 

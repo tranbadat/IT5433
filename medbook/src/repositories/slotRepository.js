@@ -1,4 +1,5 @@
 const { query } = require("../db/pool");
+const { blockedByTimeOff } = require("./timeOffSql");
 
 function slotSelect(where = "") {
   return `
@@ -69,6 +70,15 @@ async function findForUpdate(client, slotId) {
   return result.rows[0] || null;
 }
 
+/** Gọi SAU KHI đã khóa bác sĩ và khung giờ, thành câu lệnh riêng (DA-R-04). */
+async function isBlockedByTimeOff(client, slotId) {
+  const result = await client.query(
+    `select ${blockedByTimeOff("s")} as blocked from slots s where s.id = $1`,
+    [slotId],
+  );
+  return result.rows[0] ? result.rows[0].blocked : false;
+}
+
 async function updateStatus(client, slotId, status) {
   await client.query("update slots set status = $2 where id = $1", [slotId, status]);
 }
@@ -95,6 +105,7 @@ module.exports = {
   createSlot,
   findDetailedById,
   findForUpdate,
+  isBlockedByTimeOff,
   updateStatus,
   updateSlot,
 };

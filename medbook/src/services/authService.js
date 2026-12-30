@@ -6,11 +6,14 @@ function stripPrivateUserFields(user) {
   if (!user) return null;
   const publicUser = { ...user };
   delete publicUser.demo_password;
+  // Tài khoản cũ giữ đúng năm khóa như trước; chỉ bác sĩ có thêm doctorId (DA-R-09).
+  if (publicUser.role !== "doctor") delete publicUser.doctorId;
   return publicUser;
 }
 
 async function listDemoUsers() {
-  return userRepository.listDemoUsers();
+  const users = await userRepository.listDemoUsers();
+  return users.map(stripPrivateUserFields);
 }
 
 async function login({ email, password }) {
@@ -40,7 +43,7 @@ async function authenticateByHeader(userIdHeader) {
   if (!user) {
     throw httpError(401, "Không tìm thấy tài khoản demo");
   }
-  return user;
+  return stripPrivateUserFields(user);
 }
 
 module.exports = { listDemoUsers, login, authenticateByHeader };

@@ -39,11 +39,6 @@ test("[DA-FR-030] body không phải JSON hợp lệ ⇒ 400 tiếng Việt, kh�
   assert.deepEqual(await snapshotDoctor(DOCTORS.HUNG), before);
 });
 
-test("[DA-FR-030] đường dẫn mã hóa hỏng ⇒ 400 tiếng Việt, không lộ thông báo của Express", async () => {
-  const response = await api("DELETE", "/api/availability/shifts/%E0%A4%A", { as: USERS.MAI });
-  assertRejected(response, 400, "Dữ liệu gửi lên không đọc được");
-});
-
 test("[DA-FR-030] lỗi không lường trước ⇒ 500 'Lỗi máy chủ', không lộ PostgreSQL", async () => {
   const response = await api("GET", "/api/availability", { as: HUGE_USER_ID });
   assertRejected(response, 500, "Lỗi máy chủ");

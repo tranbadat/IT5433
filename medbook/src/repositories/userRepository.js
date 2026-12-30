@@ -1,9 +1,12 @@
 const { query } = require("../db/pool");
 
-const publicUserColumns = `id, name, email, role, patient_id as "patientId"`;
+const publicUserColumns = `id, name, email, role, patient_id as "patientId", doctor_id as "doctorId"`;
 
 async function listDemoUsers() {
-  return query(`select ${publicUserColumns} from users order by role, name`);
+  // Ô chọn nhanh giữ đúng 8 tài khoản cũ; email bác sĩ được ghi riêng ở màn hình đăng nhập (DA-FR-003).
+  return query(
+    `select ${publicUserColumns} from users where role in ('patient', 'staff') order by role, name`,
+  );
 }
 
 async function findPublicById(id) {

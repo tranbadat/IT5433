@@ -26,4 +26,27 @@ function getClient() {
   return pool.connect();
 }
 
-module.exports = { pool, query, waitForDatabase, getClient };
+/** Chạy `work(client)` trong một giao dịch: commit khi xong, rollback và ném lại lỗi gốc khi hỏng. */
+async function withTransaction(work) {
+  const client = await getClient();
+  let connectionError = null;
+  try {
+    await client.query("begin");
+    const result = await work(client);
+    await client.query("commit");
+    return result;
+  } catch (error) {
+    try {
+      await client.query("rollback");
+    } catch (rollbackError) {
+      // Rollback hỏng nghĩa là kết nối đã hỏng: bỏ hẳn kết nối, vẫn báo lỗi gốc cho người gọi.
+      console.error(rollbackError);
+      connectionError = rollbackError;
+    }
+    throw error;
+  } finally {
+    client.release(connectionError);
+  }
+}
+
+module.exports = { pool, query, waitForDatabase, getClient, withTransaction };
