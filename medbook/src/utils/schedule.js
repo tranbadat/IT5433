@@ -89,4 +89,4 @@ function planSlots({ from, to, shifts }) {
   });
 }
 
-module.exports = { parseTime, parseDate, addDays, daysBetween, isoWeekday, planSlots };
+module.exports = { parseTime, parseDate, addDays, daysBetween, isoWeekday, toMinutes, planSlots };
