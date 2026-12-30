@@ -63,8 +63,8 @@ function blockedByTimeOff(a) {
 
 | Nơi dùng | Cách ghép |
 | --- | --- |
-| `slotRepository.listAvailable`, `listAvailableByDoctor` | thêm `and not ${blockedByTimeOff("s")}` vào `where` |
-| `doctorRepository.searchDoctors` (`availableSlots`) | thêm cùng mệnh đề vào `count(…) filter (where …)` |
+| `slotRepository.listAvailable`, `listAvailableByDoctor` | `${bookable("s")}` trong `where`: còn trống, từ hôm nay, và không bị khóa do nghỉ |
+| `doctorRepository.searchDoctors` (`availableSlots`) | cùng `bookable("s")` trong `count(…) filter (where …)` |
 | Đặt lịch, `triggerForSlot`, `acceptOffer`, `POST /slots`, `PUT /slots/:id` | `slotRepository.isBlockedByTimeOff(client, slotId)` = `select ${blockedByTimeOff("s")} … where s.id = $1` |
 | Đóng đề xuất, danh sách lịch hẹn bị ảnh hưởng, tổng quan | ghép vào `where` hoặc `lateral` |
 | Mở khung giờ | áp lên CTE `candidate c` có đủ cột `doctor_id, date, start_time, end_time` |
@@ -226,8 +226,9 @@ bác sĩ thiếu `doctor_id` bị chặn.
 ### DA-R-08 — Tài khoản mẫu của bác sĩ
 
 **Quyết định**: sáu tài khoản, mỗi bác sĩ mẫu một tài khoản, email dạng `<tên>.bs@medbook.local`: `hung`, `mai`, `quan`,
-`tuan`, `ha`, `bao`. Câu chèn đặt **sau** các lệnh `setval`, không nêu `id`, chỉ chèn khi email chưa có, và **không** có
-`do update`. Nhờ vậy chạy lại không ghi đè và không đốt số thứ tự.
+`tuan`, `ha`, `bao`. Câu chèn đặt **sau** các lệnh `setval`, không nêu `id`, chỉ chèn khi email chưa có và bác sĩ đó chưa có
+tài khoản nào, và **không** có `do update`. Nhờ vậy chạy lại không ghi đè, không đốt số thứ tự, và không sinh tài khoản thứ hai
+khi email của bác sĩ đã được đổi. Điều kiện thứ hai được thêm sau rà soát T054 (commit d9983d4).
 
 **Phương án khác**: nêu `id` 9–14 với `on conflict (id) do update` như dữ liệu mẫu cũ. Bị loại vì ghi đè dữ liệu người dùng,
 điều constitution cấm.
@@ -365,8 +366,8 @@ mã thì thành 404 "Không tìm thấy API" thay vì báo thiếu bác sĩ, và
 ### DA-R-16 — Lỗi an toàn cho endpoint mới
 
 **Quyết định**: middleware `src/middleware/safeErrors.js` gắn bằng `app.use("/api/availability", safeErrors)` sau các route và
-trước bộ xử lý lỗi chung. Lỗi không có `statusCode` → 500 `Lỗi máy chủ`, lỗi gốc vẫn ghi vào log. Lỗi đọc JSON → 400
-`Dữ liệu gửi lên không đọc được`. Bộ xử lý chung không đổi, nên endpoint cũ giữ nguyên hành vi.
+trước bộ xử lý lỗi chung. Lỗi không có `statusCode` → 500 `Lỗi máy chủ`, lỗi gốc vẫn ghi vào log. Lỗi đọc body hoặc
+đường dẫn mã hóa hỏng → `Dữ liệu gửi lên không đọc được`, giữ mã gốc (400, 413 hoặc 415). Bộ xử lý chung không đổi, nên endpoint cũ giữ nguyên hành vi.
 
 **Phương án khác**: sửa bộ xử lý chung. Sửa được HT-GAP-06 nhưng đổi response của endpoint cũ, trái nguyên tắc I.
 

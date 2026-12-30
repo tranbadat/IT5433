@@ -130,7 +130,7 @@ nào về người khai được cập nhật sau khi thêm. Ảnh hưởng củ
 | Cột mới `doctor_id` | integer, có thể trống, FK → `doctors(id)` |
 | `users_role_check` | Nhận thêm `doctor`, với điều kiện `doctor_id` có giá trị. SQL ở DA-R-07 |
 
-Tài khoản mẫu (mật khẩu `demo123`), chỉ chèn khi email chưa có:
+Tài khoản mẫu (mật khẩu `demo123`), chỉ chèn khi email chưa có và bác sĩ đó chưa có tài khoản nào:
 
 | Email | Bác sĩ | `doctor_id` |
 | --- | --- | ---: |

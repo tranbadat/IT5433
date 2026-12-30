@@ -578,7 +578,7 @@ Vì seed chèn ID cứng (1, 2, 3...) nên bộ đếm tự tăng của PostgreS
 
 **e) Tài khoản bác sĩ chỉ chèn khi chưa có**
 
-Sáu tài khoản bác sĩ không dùng ID cứng và không `DO UPDATE`: `seedDoctorAccounts()` chỉ chèn khi email chưa tồn tại. Nhờ vậy khởi động lại không ghi đè tài khoản đã sửa, và không giành ID với tài khoản người khác tạo trước đó. Vì thế đừng ghi cứng ID tài khoản bác sĩ; hãy đăng nhập để lấy.
+Sáu tài khoản bác sĩ không dùng ID cứng và không `DO UPDATE`: `seedDoctorAccounts()` chỉ chèn khi email chưa tồn tại và bác sĩ đó chưa có tài khoản nào. Nhờ vậy khởi động lại không ghi đè tài khoản đã sửa, và không giành ID với tài khoản người khác tạo trước đó. Vì thế đừng ghi cứng ID tài khoản bác sĩ; hãy đăng nhập để lấy.
 
 ### Xóa sạch và tạo lại
 

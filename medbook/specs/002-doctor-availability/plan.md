@@ -58,7 +58,7 @@ Không còn mục `NEEDS CLARIFICATION`. Các điểm từng để ngỏ đã đ
 | IV. SQL thuần, tham số hóa | Đạt | Đạt | Giá trị người dùng luôn là `$n`. `timeOffSql.js` chỉ nhận bí danh bảng viết sẵn trong mã |
 | V. Đổi trạng thái đồng thời an toàn | Đạt | **Lệch một phần** | Khóa và giao dịch đủ cho mọi luồng (DA-R-05). Ca, giờ nghỉ và khoảng nghỉ có ràng buộc DB. Hai bất biến không đặt được ràng buộc DB; xem Complexity Tracking |
 | VI. Quy tắc có mã và nguồn | Đạt | Đạt | 26 quy tắc có mã, nguồn và nơi thực thi ([data-model.md](./data-model.md) mục 6). Phần AI diễn giải từ câu trả lời của nhóm được ghi rõ ở DA-BR-21, 22, 25 |
-| VII. Tài liệu trước, mã sau | Đạt | Đạt | Chưa viết mã trong repo; spec được cập nhật trước, thiết kế đồng bộ sau |
+| VII. Tài liệu trước, mã sau | Đạt | Đạt | Lúc lập plan chưa viết mã trong repo; spec được cập nhật trước, thiết kế đồng bộ sau. Sai lệch khi implement: xem CHK014 trong `checklists/pre-merge.md` |
 | VIII. Kiểm thử từ tiêu chí | Chuyển sang tasks | Có kế hoạch | Bảng "Kiểm thử" bên dưới gán đủ 74 tiêu chí; test đồng thời cho từng ràng buộc duy nhất |
 
 Ràng buộc bổ sung: kiểm quyền sở hữu ở tầng service (`resolveEditableDoctorId`, `resolveViewTarget`); lỗi mới bằng tiếng Việt và không lộ PostgreSQL
@@ -156,7 +156,7 @@ doc/adr/008-time-off-derived-lock.md # MỚI: ghi DA-R-01 và DA-R-04
 doc/adr/README.md, doc/data-model.md, doc/backend-flows.md, doc/cicd.md, doc/prod.md, ../README.md   # SỬA
 ```
 
-Không đổi: bốn tệp route cũ, `demoAuth.js`, `requireRole.js`, `waitlistService.js`, `waitlistRepository.js`, `tests/api.test.js`,
+Không đổi: năm tệp route cũ, `demoAuth.js`, `requireRole.js`, `waitlistService.js`, `waitlistRepository.js`, `tests/api.test.js`,
 `tests/waitlist.test.js`, `tests/regression/*.test.js`, `tests/e2e/fixtures.js`, `tests/helpers/harness.js`,
 `scripts/check-traceability.js`, `scripts/run-tests.js`.
 

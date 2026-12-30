@@ -718,7 +718,7 @@ sequenceDiagram
     SD->>DB: INSERT slots ... với CASE giữ nguyên<br/>slot đang có lịch hẹn thật
     SD->>DB: INSERT appointments ... ON CONFLICT DO UPDATE
     SD->>DB: setval() cho 6 chuỗi ID có dữ liệu mẫu
-    SD->>DB: INSERT tài khoản bác sĩ, chỉ khi email chưa có<br/>(không ghi đè tài khoản đã sửa)
+    SD->>DB: INSERT tài khoản bác sĩ, chỉ khi email chưa có<br/>và bác sĩ chưa có tài khoản nào<br/>(không ghi đè tài khoản đã sửa)
 
     S->>S: app.listen(4300)
     S-->>D: "MedBook đang chạy tại http://localhost:4300"
