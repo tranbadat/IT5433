@@ -5,7 +5,8 @@ const { test, assert, useServer, sql, USERS } = require("../helpers/harness");
 const { withTransaction } = require("../../src/db/pool");
 const doctorRepository = require("../../src/repositories/doctorRepository");
 const {
-  CONCURRENT_ROUNDS, DOCTORS, WEEKDAY, createShift, doctorUserId, waitForLockWaiters,
+  CONCURRENT_ROUNDS, DOCTORS, WEEKDAY, createShift, doctorUserId, insertShift, nextWeekday, openSlots, shiftDate,
+  waitForLockWaiters,
 } = require("../helpers/availability");
 
 useServer();
@@ -55,5 +56,58 @@ test("[DA-AC-1.9] [DA-BR-02] lặp nhiều lượt thêm hai ca chồng nhau ⇒
     await sql("delete from work_shifts");
     const pair = round % 2 === 0 ? [EARLY, LATE] : [LATE, EARLY];
     await assertOneShiftSaved(await Promise.all(pair.map((shift) => createShift(doctor, shift))));
+  }
+});
+
+// ---------------------------------------------------------------- Mở cùng khoảng ngày (T026)
+
+const SLOTS_PER_DAY = 8;
+
+/** Số cặp khung giờ chồng nhau của bác sĩ từ ngày `date` trở đi. */
+async function overlappingPairs(doctorId, date) {
+  const [row] = await sql(
+    `select count(*)::int as pairs from slots a join slots b
+       on b.doctor_id = a.doctor_id and b.date = a.date and b.id > a.id
+      and a.start_time < b.end_time and b.start_time < a.end_time
+     where a.doctor_id = $1 and a.date >= $2`,
+    [doctorId, date],
+  );
+  return row.pairs;
+}
+
+async function assertOpenedOnce(responses, { date, expected }) {
+  assert.deepEqual(statuses(responses), responses.map(() => 200), responses.map((r) => r.text).join(" | "));
+  const created = responses.map((response) => response.body.data.created).sort((a, b) => a - b);
+  assert.deepEqual(created, [0, expected]);
+  assert.equal(await overlappingPairs(DOCTORS.HUNG, date), 0);
+  const [row] = await sql(
+    "select count(*)::int as count from slots where doctor_id = $1 and date >= $2",
+    [DOCTORS.HUNG, date],
+  );
+  assert.equal(row.count, expected);
+}
+
+test("[DA-AC-2.10] [DA-BR-07] hai yêu cầu mở cùng khoảng ngày cùng chờ khóa ⇒ kết quả như mở một lần", async () => {
+  const doctor = await doctorUserId(DOCTORS.HUNG);
+  const date = await nextWeekday(WEEKDAY.MON);
+  await insertShift({ doctorId: DOCTORS.HUNG, weekday: WEEKDAY.MON });
+  const period = { from: date, to: await shiftDate(date, 7) };
+
+  const responses = await raceOnDoctorLock(DOCTORS.HUNG, [
+    () => openSlots(doctor, period),
+    () => openSlots(USERS.MAI, { ...period, doctorId: DOCTORS.HUNG }),
+  ]);
+
+  await assertOpenedOnce(responses, { date, expected: 2 * SLOTS_PER_DAY });
+});
+
+test("[DA-AC-2.10] [DA-BR-07] lặp nhiều lượt mở đồng thời ⇒ không lượt nào có khung giờ trùng hay chồng nhau", async () => {
+  const doctor = await doctorUserId(DOCTORS.HUNG);
+  const date = await nextWeekday(WEEKDAY.MON);
+  await insertShift({ doctorId: DOCTORS.HUNG, weekday: WEEKDAY.MON });
+  for (let round = 0; round < CONCURRENT_ROUNDS; round += 1) {
+    await sql("delete from slots where doctor_id = $1 and date >= $2", [DOCTORS.HUNG, date]);
+    const responses = await Promise.all([1, 2].map(() => openSlots(doctor, { from: date, to: date })));
+    await assertOpenedOnce(responses, { date, expected: SLOTS_PER_DAY });
   }
 });
