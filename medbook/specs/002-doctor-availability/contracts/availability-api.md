@@ -37,6 +37,9 @@
 
 Mọi yêu cầu bị từ chối đều không lưu gì.
 
+**Giới hạn đã biết**: `X-Demo-User-Id` lớn hơn 2147483647 trả 500 `Lỗi máy chủ` thay vì 401. Lỗi có sẵn trong `authService`
+(HT-GAP-06), hàm dùng chung với endpoint cũ, nên giữ nguyên theo DA-FR-029.
+
 ## `GET /api/availability?doctorId=&from=&to=`
 
 `from` mặc định là hôm nay theo DB, `to` mặc định là `from` cộng 6 ngày; tối đa 31 ngày. Được phép xem ngày đã qua.

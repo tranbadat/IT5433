@@ -8,7 +8,7 @@ MedBook là ứng dụng demo đặt lịch khám bệnh cho bài học AI-assis
 
 - Làm một case nhỏ, rõ, chạy được bằng Docker.
 - Công nghệ chính: Node.js, Express, PostgreSQL, frontend HTML/CSS/Vanilla JS.
-- Chỉ có 2 vai trò nghiệp vụ: `patient` và `staff`.
+- Có 3 vai trò nghiệp vụ: `patient`, `staff` và `doctor`. Vai trò `doctor` có từ tính năng lịch bác sĩ, mô tả ở `specs/002-doctor-availability/spec.md`; phần còn lại của tài liệu này nói về bản đầu với hai vai trò `patient`, `staff`.
 - Có màn hình đăng nhập demo trước khi vào app.
 - Không cần JWT thật, bcrypt, OAuth, SMS/email/payment hay kết nối hệ thống bệnh viện bên ngoài.
 - Frontend cần đẹp, dễ dùng, tiếng Việt đầy đủ, nhưng không làm nghiệp vụ quá phức tạp.
@@ -123,7 +123,7 @@ Không dùng JWT thật trong phiên bản này.
 
 Cách làm:
 
-- Seed sẵn nhiều user demo cho 2 vai trò: bệnh nhân và nhân viên.
+- Seed sẵn nhiều user demo cho 3 vai trò: bệnh nhân, nhân viên và bác sĩ.
 - Frontend có màn hình đăng nhập demo; sau khi đăng nhập lưu `currentUser` trong `localStorage`.
 - Mọi request gửi header demo `X-Demo-User-Id`.
 - Backend có middleware `demoAuth` đọc header, tra user seed trong database và gán `req.user`.
@@ -231,7 +231,7 @@ Seed thật nằm trong `src/db/seed.js` và được chạy tự động khi ap
 - 5 chuyên khoa: Tim mạch, Da liễu, Nhi khoa, Tai mũi họng, Cơ xương khớp.
 - 6 bác sĩ.
 - 5 bệnh nhân.
-- 8 user demo: 5 bệnh nhân và 3 nhân viên.
+- 14 user demo: 5 bệnh nhân, 3 nhân viên và 6 bác sĩ (mỗi bác sĩ một tài khoản).
 - Slot trong hôm nay, ngày mai và vài ngày tới; seed tự cập nhật ngày tương đối mỗi lần app khởi động.
 - Một vài appointment ở trạng thái `booked`, `confirmed`.
 

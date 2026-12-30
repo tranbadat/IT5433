@@ -132,7 +132,15 @@ public/
 └── js/
     ├── main.js                    # SỬA: điều hướng và tải dữ liệu theo ba vai trò
     ├── state.js                   # SỬA: nhãn "Bác sĩ"
-    └── views/availability.js      # MỚI
+    ├── api.js                     # SỬA: lỗi kèm mã HTTP
+    └── views/
+        ├── availability.js            # MỚI: điều phối màn hình, chọn bác sĩ
+        ├── availabilityContext.js     # MỚI: trạng thái dùng chung, chế độ "Chỉ xem"
+        ├── availabilityShifts.js      # MỚI: ca hằng tuần
+        ├── availabilityOpenSlots.js   # MỚI: mở khung giờ
+        ├── availabilityTimeOff.js     # MỚI: khoảng nghỉ
+        ├── availabilityOverview.js    # MỚI: tổng quan, lịch hẹn cần xử lý
+        └── staff.js                   # SỬA: tải lại tổng quan sau khi đổi khung giờ hoặc lịch hẹn
 
 tests/
 ├── helpers/availability.js        # MỚI: tra tài khoản bác sĩ, chọn ngày, tạo ca/khoảng nghỉ
@@ -145,7 +153,7 @@ package.json                         # SỬA: test:trace gọi thêm script mớ
 .github/workflows/ci.yml             # SỬA: nhãn bước, tải thêm ma trận, chạy migrate + seed hai lần
 ../.github/workflows/medbook-ci.yml  # SỬA: đồng bộ với tệp trên
 doc/adr/008-time-off-derived-lock.md # MỚI: ghi DA-R-01 và DA-R-04
-doc/adr/README.md, doc/data-model.md, ../README.md   # SỬA: danh sách ADR, bảng mới, tài khoản bác sĩ
+doc/adr/README.md, doc/data-model.md, doc/backend-flows.md, doc/cicd.md, doc/prod.md, ../README.md   # SỬA
 ```
 
 Không đổi: bốn tệp route cũ, `demoAuth.js`, `requireRole.js`, `waitlistService.js`, `waitlistRepository.js`, `tests/api.test.js`,
