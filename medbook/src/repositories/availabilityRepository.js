@@ -215,22 +215,66 @@ async function cancelTimeOff({ id, doctorId, cancelledBy }) {
   return rows.length > 0;
 }
 
-/** Lịch hẹn đang hoạt động nằm trong đúng khoảng nghỉ này. */
+// ---------- Lịch hẹn trong khoảng nghỉ và tình trạng khung giờ ----------
+
+function activeAppointmentSelect(where) {
+  return `
+    select
+      a.id as "appointmentId",
+      a.status,
+      p.name as "patientName",
+      p.phone as "patientPhone",
+      to_char(s.date, 'YYYY-MM-DD') as date,
+      to_char(s.start_time, 'HH24:MI') as "startTime",
+      to_char(s.end_time, 'HH24:MI') as "endTime"
+    from appointments a
+    join patients p on p.id = a.patient_id
+    join slots s on s.id = a.slot_id
+    where a.status in ('booked', 'confirmed') and ${where}
+    order by s.date, s.start_time, a.id
+  `;
+}
+
+/** Lịch hẹn đang hoạt động nằm trong đúng khoảng nghỉ này, kể cả ngày đã qua (DA-FR-019). */
 async function listAppointmentsInTimeOff(client, timeOffId) {
-  const result = await client.query(
-    `select a.id as "appointmentId", a.status, p.name as "patientName", p.phone as "patientPhone",
-       to_char(s.date, 'YYYY-MM-DD') as date,
-       to_char(s.start_time, 'HH24:MI') as "startTime",
-       to_char(s.end_time, 'HH24:MI') as "endTime"
-     from appointments a
-     join patients p on p.id = a.patient_id
-     join slots s on s.id = a.slot_id
-     join time_off o on o.id = $1 and ${overlapsTimeOff("s")}
-     where a.status in ('booked', 'confirmed')
-     order by s.date, s.start_time, a.id`,
-    [timeOffId],
-  );
+  const isInside = `exists (select 1 from time_off o where o.id = $1 and ${overlapsTimeOff("s")})`;
+  const result = await client.query(activeAppointmentSelect(isInside), [timeOffId]);
   return result.rows;
+}
+
+/** Lịch hẹn cần xử lý: từ hôm nay trở đi, trong khoảng nghỉ còn hiệu lực bất kỳ của bác sĩ (DA-BR-25). */
+async function listAffectedAppointments(doctorId) {
+  return query(
+    activeAppointmentSelect(`s.doctor_id = $1 and s.date >= current_date and ${blockedByTimeOff("s")}`),
+    [doctorId],
+  );
+}
+
+/** Thứ tự các nhánh `case` là thứ tự ưu tiên ở DA-BR-23. Khung hết trống mà không có lịch hẹn là do nhân viên chặn. */
+async function listSlotStates(doctorId, { from, to }) {
+  return query(
+    `with viewed as (
+       select s.*, ${blockedByTimeOff("s")} as in_time_off
+       from slots s where s.doctor_id = $1 and s.date between $2::date and $3::date
+     )
+     select
+       v.id,
+       to_char(v.date, 'YYYY-MM-DD') as date,
+       to_char(v.start_time, 'HH24:MI') as "startTime",
+       to_char(v.end_time, 'HH24:MI') as "endTime",
+       case
+         when exists (
+           select 1 from appointments a where a.slot_id = v.id and a.status in ('booked', 'confirmed')
+         ) then 'booked'
+         when v.in_time_off then 'timeOff'
+         when v.status <> 'available' then 'blocked'
+         else 'available'
+       end as state,
+       v.in_time_off as "inTimeOff"
+     from viewed v
+     order by v.date, v.start_time, v.id`,
+    [doctorId, from, to],
+  );
 }
 
 module.exports = {
@@ -250,4 +294,6 @@ module.exports = {
   insertTimeOff,
   cancelTimeOff,
   listAppointmentsInTimeOff,
+  listAffectedAppointments,
+  listSlotStates,
 };

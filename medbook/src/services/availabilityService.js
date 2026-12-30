@@ -277,17 +277,42 @@ async function resolvePeriod({ from, to }) {
   return validatePeriod({ from: start, to: isMissing(to) ? addDays(start, DAYS_PER_WEEK - 1) : to });
 }
 
+/**
+ * Chỉ dùng để XEM: bác sĩ nêu mã của người khác thì được xem bản rút gọn (DA-FR-032).
+ * Endpoint ghi phải dùng resolveEditableDoctorId.
+ */
+function resolveViewTarget({ user, doctorId }) {
+  const requestedId = parseId(doctorId);
+  if (user.role === "doctor" && !isMissing(doctorId) && requestedId !== user.doctorId) {
+    return { doctorId: requestedId, isColleague: true };
+  }
+  return { doctorId: resolveEditableDoctorId({ user, doctorId }), isColleague: false };
+}
+
+/** Dựng từ danh sách trường được phép, để trường thêm về sau không tự lọt sang đồng nghiệp (DA-BR-21). */
+function toColleagueTimeOff({ id, startDate, endDate, startTime, endTime, allDay }) {
+  return { id, startDate, endDate, startTime, endTime, allDay };
+}
+
 async function getOverview({ user, doctorId: requestedDoctorId, from, to }) {
-  const doctorId = resolveEditableDoctorId({ user, doctorId: requestedDoctorId });
+  const { doctorId, isColleague } = resolveViewTarget({ user, doctorId: requestedDoctorId });
   const period = await resolvePeriod({ from, to });
   const doctor = await availabilityRepository.findDoctor(doctorId);
   if (!doctor) throw httpError(404, "Không tìm thấy bác sĩ");
+
+  const shifts = await availabilityRepository.listShifts(doctorId);
+  const timeOff = await availabilityRepository.listTimeOff(doctorId, period);
+  const common = { doctor, ...period, canEdit: !isColleague, shifts };
+  if (isColleague) {
+    return { ...common, timeOff: timeOff.filter((item) => item.status === "active").map(toColleagueTimeOff) };
+  }
+
+  const affected = await availabilityRepository.listAffectedAppointments(doctorId);
   return {
-    doctor,
-    ...period,
-    canEdit: true,
-    shifts: await availabilityRepository.listShifts(doctorId),
-    timeOff: await availabilityRepository.listTimeOff(doctorId, period),
+    ...common,
+    timeOff,
+    slots: await availabilityRepository.listSlotStates(doctorId, period),
+    affectedAppointments: toAffectedAppointments(user, affected),
   };
 }
 
