@@ -166,7 +166,7 @@ test.describe("DA-US-1 Ca hằng tuần", () => {
     await expect(page.getByText("Chưa có ca làm việc nào.")).toBeVisible();
 
     const form = page.locator("#shiftForm");
-    await form.getByLabel("Thứ", { exact: true }).selectOption({ label: "Thứ Hai" });
+    await form.getByRole("combobox", { name: "Thứ", exact: true }).selectOption({ label: "Thứ Hai" });
     await form.getByLabel("Bắt đầu").fill("08:00");
     await form.getByLabel("Kết thúc").fill("12:00");
     await expect(form.getByLabel("Lượt khám (phút)")).toHaveValue("30");
@@ -202,7 +202,7 @@ test.describe("DA-US-1 Ca hằng tuần", () => {
 
     await chooseDoctor(page, DOCTORS.mai);
     const form = page.locator("#shiftForm");
-    await form.getByLabel("Thứ", { exact: true }).selectOption({ label: "Thứ Tư" });
+    await form.getByRole("combobox", { name: "Thứ", exact: true }).selectOption({ label: "Thứ Tư" });
     await form.getByLabel("Bắt đầu").fill("13:00");
     await form.getByLabel("Kết thúc").fill("17:00");
     await form.getByRole("button", { name: "Thêm ca" }).click();
