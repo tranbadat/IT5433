@@ -7,8 +7,8 @@ const { migrateAndSeed } = require("../../server");
 const offerService = require("../../src/services/offerService");
 const {
   DOCTORS, DOCTOR_EMAILS, WEEKDAY, assertRejected, assertRejectedUnchanged, availableSlotIds, bookSlot, cancelTimeOff,
-  declareTimeOff, doctorUserId, insertAppointment, insertDayOff, insertOffer, insertShift, insertSlot, insertTimeOff,
-  insertWaiting, nextWeekday, snapshotDoctor,
+  declareTimeOff, doctorUserId, getOverview, insertAppointment, insertDayOff, insertOffer, insertShift, insertSlot,
+  insertTimeOff, insertWaiting, nextWeekday, snapshotDoctor,
 } = require("../helpers/availability");
 
 useServer();
@@ -456,6 +456,26 @@ test("[DA-FR-029] sửa giờ khung đang có đề xuất nhưng vẫn ngoài k
   assert.equal((await updateSlot(slotId, { startTime: "10:00", endTime: "10:30" })).status, 200);
 
   assert.deepEqual((await offersOfSlot(slotId)).map((o) => o.status), ["pending"]);
+});
+
+test("[DA-AC-4.16] [DA-BR-25] sửa giờ khung đang có lịch hẹn vào khoảng nghỉ ⇒ 200, lịch hẹn giữ nguyên và hiện ở danh sách cần xử lý", async () => {
+  const monday = await nextWeekday(WEEKDAY.MON);
+  await insertTimeOff({ doctorId: DOCTORS.HUNG, startsAt: `${monday} 09:00`, endsAt: `${monday} 10:00` });
+  const slotId = await slotOfHung(monday, "14:00", "14:30");
+  const appointmentId = await insertAppointment({ slotId, patientId: PATIENT_IDS.AN, status: "confirmed" });
+  const affected = async () =>
+    (await getOverview(USERS.MAI, { doctorId: DOCTORS.HUNG, from: monday, to: monday })).body.data.affectedAppointments;
+  const readAppointment = () => sql("select * from appointments where id = $1", [appointmentId]);
+  const before = await readAppointment();
+  assert.deepEqual(await affected(), []);
+
+  const response = await updateSlot(slotId, { startTime: "09:00", endTime: "09:30" });
+
+  assert.equal(response.status, 200, response.text);
+  assert.deepEqual(await readAppointment(), before);
+  assert.deepEqual((await affected()).map((item) => [item.appointmentId, item.startTime, item.status]), [
+    [appointmentId, "09:00", "confirmed"],
+  ]);
 });
 
 test("[DA-AC-4.17] [DA-BR-19] ngày, giờ hoặc bác sĩ sai định dạng ⇒ lỗi giống hệt khi chưa có khoảng nghỉ", async () => {
