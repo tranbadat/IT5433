@@ -4,6 +4,8 @@ const slotRepository = require("../repositories/slotRepository");
 const { toInt, required } = require("../utils/validate");
 const { httpError } = require("../errors");
 
+const CANCEL_ROLES = ["patient", "staff"];
+
 async function bookAppointment({ slotId, patientId, type }) {
   const normalizedSlotId = toInt(required(slotId, "slotId"));
   const normalizedType = type === "online" ? "online" : "in_person";
@@ -52,6 +54,8 @@ async function confirmAppointment(id) {
 }
 
 async function cancelAppointment({ appointmentId, user }) {
+  // Danh sách cho phép thay vì chặn riêng bác sĩ: vai trò thêm sau này mặc định không hủy được (DA-R-10).
+  if (!CANCEL_ROLES.includes(user.role)) throw httpError(403, "Không đủ quyền");
   const id = toInt(appointmentId);
 
   const client = await getClient();
