@@ -13,37 +13,41 @@
 
 ## Requirement Completeness
 
-- [ ] No [NEEDS CLARIFICATION] markers remain
-- [ ] Requirements are testable and unambiguous
+- [x] No [NEEDS CLARIFICATION] markers remain
+- [x] Requirements are testable and unambiguous
 - [x] Success criteria are measurable
 - [x] Success criteria are technology-agnostic (no implementation details)
-- [ ] All acceptance scenarios are defined
+- [x] All acceptance scenarios are defined
 - [x] Edge cases are identified
 - [x] Scope is clearly bounded
 - [x] Dependencies and assumptions identified
 
 ## Feature Readiness
 
-- [ ] All functional requirements have clear acceptance criteria
+- [x] All functional requirements have clear acceptance criteria
 - [x] User scenarios cover primary flows
 - [x] Feature meets measurable outcomes defined in Success Criteria
 - [x] No implementation details leak into specification
 
 ## Notes
 
-Rà soát lần 1, ngày 2026-12-30: 12 mục đạt, 4 mục chưa đạt. Đặc tả **chưa sẵn sàng** cho `/speckit-plan`;
-bước kế tiếp là `/speckit-clarify`.
+**Rà soát lần 1, ngày 2026-12-30 (sau specify)**: 12 mục đạt, 4 mục chưa đạt, do ba câu hỏi DA-Q-01, DA-Q-02 và
+DA-Q-03 chưa có câu trả lời.
 
-Bốn mục chưa đạt có cùng nguyên nhân là ba câu hỏi nhóm 11 chưa trả lời:
+**Rà soát lần 2, ngày 2026-12-30 (sau clarify)**: 16/16 mục đạt. Bốn mục mới đạt:
 
-- **DA-Q-01** (DA-FR-001): ai thao tác lịch của bác sĩ. DA-AC-4.8 chỉ áp dụng nếu có tài khoản bác sĩ.
-- **DA-Q-02** (DA-FR-019): xử lý lịch hẹn đã có khi khai nghỉ. DA-AC-3.6 mới khẳng định phần đúng với mọi
-  phương án, chưa nêu kết quả cuối cùng.
-- **DA-Q-03** (DA-FR-024): nhân viên mở lại hoặc tạo khung giờ trong khoảng nghỉ. DA-AC-4.4 chưa nêu kết quả
-  cụ thể.
+- *No [NEEDS CLARIFICATION] markers remain*: cả ba dấu đã được thay bằng câu trả lời của thành viên nhóm 11.
+- *Requirements are testable and unambiguous*: DA-FR-001, DA-FR-019 và DA-FR-024 đã có kết quả cụ thể.
+- *All acceptance scenarios are defined*: DA-AC-3.6, DA-AC-4.4 và DA-AC-4.8 không còn phụ thuộc câu hỏi mở; thêm 12
+  tiêu chí cho nhân viên làm thay và cho việc từ chối khung giờ trong khoảng nghỉ.
+- *All functional requirements have clear acceptance criteria*: đã kiểm bằng script, cả 31 yêu cầu và 20 quy tắc đều
+  có tiêu chí nghiệm thu trỏ tới; không có mã trùng hay mã chưa định nghĩa.
 
-Khi có câu trả lời, cần cập nhật các yêu cầu và tiêu chí trên cùng DA-BR-12, DA-BR-16, DA-BR-19 và DA-SC-02, rồi
-rà soát lại danh sách này.
+Điểm cần lưu ý khi lập kế hoạch:
 
-Các quy tắc ghi `[CẦN XÁC NHẬN]` trong bảng Business Rules (gồm DA-Q-04 đến DA-Q-08) đã có giá trị đề xuất nên
-kiểm thử được, nhưng vẫn cần nhóm xác nhận theo nguyên tắc VI của constitution.
+- DA-FR-024 là ngoại lệ có chủ ý của nguyên tắc I trong constitution. Lý do, phương án đã bỏ và phạm vi nằm ở mục
+  "Ngoại lệ với nguyên tắc I của constitution" của đặc tả; bước plan cần ghi lại trong Constitution Check.
+- Mã 409 và đồng hồ UTC xuất hiện trong đặc tả vì là nội dung nhóm đã chọn và là hành vi nhìn thấy được, không phải
+  lựa chọn cách làm.
+- Còn một giả định gắn `[CẦN XÁC NHẬN]`: bác sĩ không xem được lịch và lý do nghỉ của bác sĩ khác. Đặc tả đã có giá
+  trị đề xuất nên không chặn bước plan, nhưng nhóm 11 cần xác nhận.
