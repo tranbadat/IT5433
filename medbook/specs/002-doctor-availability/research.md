@@ -327,6 +327,9 @@ còn thấy lời mời vô hiệu.
 Lý do bỏ qua, mỗi ứng viên tính **một** lần theo thứ tự: `past` → `timeOff` → `overlap`. Thứ tự
 này nhóm 11 đã chấp nhận (DA-Q-12 (b), DA-BR-24).
 
+Khi xét `overlap`, giờ kết thúc của slot đã có lấy qua `effectiveEnd` (DA-R-02), để slot tay bị ngược giờ vẫn được tính theo giờ
+bắt đầu (DA-BR-18).
+
 "Bây giờ" là `localtimestamp`, "hôm nay" là `current_date`, đều từ DB chạy UTC (DA-BR-17).
 
 **Phương án khác**: sinh khung bằng `generate_series` trong SQL. Ít mã JavaScript hơn, nhưng logic trừ giờ nghỉ và bỏ phần dư
@@ -387,7 +390,7 @@ Nhóm 11 đã chấp nhận thứ tự này (DA-Q-12 (a), DA-BR-23).
   sĩ mặc định là chính mình; chọn đồng nghiệp thì màn hình chuyển sang chỉ xem (DA-R-22).
 - Nhân viên: thấy nó bên dưới màn hình cũ, có ô chọn bác sĩ. Giá trị ban đầu là "Chọn bác sĩ", không tự chọn hộ
   (DA-FR-031).
-- Dùng lại `panel`, `newslot`, `field`, `chip`, `renderRail`, `statbar`. Chỉ thêm CSS cho hàng nhập giờ nghỉ.
+- Dùng lại `panel`, `newslot`, `field`, `chip`, `renderRail`. Chỉ thêm CSS cho hàng nhập giờ nghỉ.
 - **Tránh phá E2E cũ**: `staff.spec.js` và `auth.spec.js` tìm tiêu đề chứa "Lịch làm việc" ở chế độ một kết quả. Tiêu đề mới
   không được chứa cụm này. Dùng "Ca hằng tuần", "Mở khung giờ", "Khoảng nghỉ", "Tổng quan khung giờ", "Lịch hẹn cần xử lý".
 

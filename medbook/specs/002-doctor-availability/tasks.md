@@ -99,7 +99,7 @@ nào còn thiếu; mã của các story chưa làm được phép thiếu. Cổn
 - [ ] T007 [P] (BE) Test biểu thức khóa và khóa bác sĩ, gọi thẳng repository, trong `tests/availability/time-off.test.js` (tệp mới): bảng 15 khung giờ của DA-R-02; khoảng nghỉ đã hủy không khóa; khoảng nghỉ đã qua vẫn khóa; `lockForSchedule`, `lockBySlot` trả `null` khi không có; kiểm nghỉ sau khi chờ khóa thấy khoảng nghỉ vừa commit; `withTransaction` rollback khi lỗi và trả kết nối về pool.
   - Mã: DA-FR-018, DA-FR-020; DA-BR-01, 09, 10, 18; DA-R-02, 04.
   - **Phải đỏ trước khi làm T012.**
-- [ ] T008 [P] (BE) Test lỗi an toàn trong `tests/availability/shifts.test.js` (tệp mới): body JSON hỏng gửi tới `/api/availability/*` → 400 `Dữ liệu gửi lên không đọc được`; cùng body tới `/api/slots` giữ lỗi cũ; lỗi không lường trước → 500 `Lỗi máy chủ`, không lộ PostgreSQL; bệnh nhân gọi → 403; thiếu header → 401.
+- [ ] T008 [P] (BE) Test lỗi an toàn trong `tests/availability/shifts.test.js` (tệp mới): body JSON hỏng gửi tới `/api/availability/*` → 400 `Dữ liệu gửi lên không đọc được`; cùng body tới `/api/slots` giữ lỗi cũ; lỗi không lường trước (gây bằng header mã người dùng vượt giới hạn integer) → 500 `Lỗi máy chủ`, không lộ PostgreSQL; bệnh nhân gọi → 403; thiếu header → 401.
   - Mã: DA-FR-002, DA-FR-028, DA-FR-029, DA-FR-030; DA-R-16.
   - **Phải đỏ trước khi làm T013.**
 
@@ -120,12 +120,12 @@ nào còn thiếu; mã của các story chưa làm được phép thiếu. Cổn
 - [ ] T013 [P] (BE) Tạo `src/middleware/safeErrors.js` và `src/routes/availability.routes.js` (chỉ `demoAuth` và `requireRole("doctor", "staff")`); gắn cả hai trong `server.js`, sau các route cũ và trước bộ xử lý 404, lỗi chung.
   - Mã: DA-FR-002, DA-FR-028, DA-FR-030; DA-R-15, 16.
   - Xong khi: T008 xanh; bộ xử lý lỗi chung không đổi.
-- [ ] T014 [P] (UI) Test E2E cho đăng nhập bác sĩ trong `tests/e2e/availability.spec.js` (tệp mới): DA-AC-5.9 (sáu email hiện ở màn hình đăng nhập, đăng nhập được, ô chọn nhanh vẫn 8 tài khoản) và phần giao diện của DA-AC-4.8 (bác sĩ không thấy lịch hẹn hay nút của nhân viên, bệnh nhân).
+- [ ] T014 [P] (UI) Test E2E cho đăng nhập bác sĩ trong `tests/e2e/availability.spec.js` (tệp mới): DA-AC-5.9 (sáu email hiện ở màn hình đăng nhập, đăng nhập được, ô chọn nhanh vẫn 8 tài khoản, số liệu ghi 3 vai trò và 14 tài khoản) và phần giao diện của DA-AC-4.8 (bác sĩ không thấy lịch hẹn hay nút của nhân viên, bệnh nhân).
   - Mã: DA-AC-5.9, DA-AC-4.8; DA-FR-003, DA-FR-035; DA-BR-16.
   - **Phải đỏ trước khi làm T015.**
 - [ ] T015 (UI) Dựng khung màn hình bác sĩ: khối "Tài khoản bác sĩ" và `<section id="availabilityView">` trong `public/index.html`; điều hướng và tải dữ liệu theo ba vai trò trong `public/js/main.js`; nhãn "Bác sĩ" trong `public/js/state.js`; CSS trong `public/styles.css`.
   - Mã: DA-FR-003, DA-FR-035; DA-R-09, 18. Cần T010 để chạy E2E.
-  - Tránh phá E2E cũ: không tiêu đề nào chứa "Lịch làm việc" hay "Đăng nhập"; khối email nằm ngoài mọi `<label>` và không có nhãn chứa "Email"; không dùng nút tên đúng bằng "Hủy".
+  - Tránh phá E2E cũ: không tiêu đề nào chứa "Lịch làm việc" hay "Đăng nhập"; khối email nằm ngoài mọi `<label>` và không có nhãn chứa "Email", "Mật khẩu", "Tài khoản có sẵn", "Ngày khám", "Tên bác sĩ" (E2E cũ dùng `getByLabel` trên cả trang); không dùng nút tên đúng bằng "Hủy".
   - Xong khi: T014 và toàn bộ E2E cũ xanh.
 
 **Checkpoint**: *Cổng pha* xanh. Đăng nhập được bằng sáu tài khoản bác sĩ; chức năng cũ không đổi. Commit.
@@ -144,7 +144,7 @@ khóa tương ứng.
 
 ### Tests for User Story 1 ⚠️
 
-- [ ] T016 [US1] (BE) Test khai ca và kiểm dữ liệu trong `tests/availability/shifts.test.js`: DA-AC-1.1 đến 1.8 và 1.15; thêm sửa ca khiến giờ nghỉ rơi ra ngoài → 400.
+- [ ] T016 [US1] (BE) Test khai ca và kiểm dữ liệu trong `tests/availability/shifts.test.js`: DA-AC-1.1 đến 1.8 và 1.15; thêm sửa ca khiến giờ nghỉ rơi ra ngoài → 400; ca 08:00–08:20 với lượt khám 30 phút → 400 (chứng minh vế "không dài hơn ca"); giờ nghỉ giữa ca ngược giờ → 400.
   - Mã: DA-FR-001, 004, 005, 006, 007, 030; DA-BR-01, 02, 03, 04, 11.
   - DA-AC-1.8 ở pha này dựng khung giờ bằng `POST /api/slots`; T025 kiểm lại bằng khung giờ mở từ ca.
   - **Phải đỏ trước khi làm T019, T020, T021.**
@@ -185,8 +185,8 @@ khóa tương ứng.
 
 ### Tests for User Story 2 ⚠️
 
-- [ ] T024 [US2] (BE) Test số khung giờ tạo và bỏ qua trong `tests/availability/open-slots.test.js` (tệp mới): DA-AC-2.1 đến 2.6, 2.13, 2.15. Khoảng nghỉ chèn bằng SQL qua helper để không phụ thuộc US3.
-  - Mã: DA-FR-001, 009, 010, 011, 012, 014; DA-BR-01, 05, 06, 07, 09, 16, 24.
+- [ ] T024 [US2] (BE) Test số khung giờ tạo và bỏ qua trong `tests/availability/open-slots.test.js` (tệp mới): DA-AC-2.1 đến 2.6, 2.13, 2.15; thêm khung giờ tay bị ngược 10:00–09:00 → khung 10:00–10:30 bị bỏ qua vì chồng. Khoảng nghỉ chèn bằng SQL qua helper để không phụ thuộc US3.
+  - Mã: DA-FR-001, 009, 010, 011, 012, 014; DA-BR-01, 05, 06, 07, 09, 16, 18, 24.
   - **Phải đỏ trước khi làm T027.**
 - [ ] T025 [US2] (BE) Test giới hạn, quyền và tác động trong `tests/availability/open-slots.test.js`: DA-AC-2.7, 2.8, 2.9, 2.11, 2.12, 2.14; kiểm lại DA-AC-1.8 bằng khung giờ mở từ ca; lỗi giữa chừng thì không giữ khung nào (gây lỗi bằng ràng buộc tạm trên `slots`, gỡ trong `finally`).
   - Mã: DA-FR-002, 007, 012, 013, 014, 023, 030, 031; DA-BR-08, 11, 15, 16, 17.
@@ -223,14 +223,14 @@ khóa tương ứng.
 - [ ] T030 [US3] (BE) Test tác động lên khung giờ trong `tests/availability/time-off.test.js`: DA-AC-3.1 đến 3.4, 3.12, 3.18. Kiểm cả hai danh sách khung giờ trống, `availableSlots` và lỗi khi đặt thẳng giống hệt khung giờ đã có người đặt.
   - Mã: DA-FR-016, 018; DA-BR-01, 09, 18, 20; DA-SC-02 (đường đặt trực tiếp).
   - **Phải đỏ trước khi làm T034, T036.**
-- [ ] T031 [US3] (BE) Test khai và hủy trong `tests/availability/time-off.test.js`: DA-AC-3.5, 3.6, 3.8, 3.9, 3.10, 3.13; thêm khai nghỉ hôm nay khi đã qua giờ bắt đầu nhưng chưa hết giờ → nhận; nghỉ ngoài ca → nhận; hủy nghỉ không tạo đề xuất.
+- [ ] T031 [US3] (BE) Test khai và hủy trong `tests/availability/time-off.test.js`: DA-AC-3.5, 3.6, 3.8, 3.9, 3.10, 3.13; thêm khai nghỉ hôm nay khi đã qua giờ bắt đầu nhưng chưa hết giờ → nhận; nghỉ ngoài ca → nhận; hủy nghỉ không tạo đề xuất; lý do 200 ký tự → nhận, 201 ký tự → 400; nghỉ theo giờ kết thúc 24:00 → 400; nghỉ theo giờ trên nhiều ngày → 400.
   - Mã: DA-FR-001, 016, 017, 019, 021, 023; DA-BR-10, 12, 15, 16, 20; DA-SC-04.
   - **Phải đỏ trước khi làm T035, T036.**
 - [ ] T032 [US3] (BE) Test quyền, người khai và người hủy trong `tests/availability/time-off.test.js`: DA-AC-3.11, 3.14 đến 3.17; thêm khai, hủy rồi khai lại đúng khoảng đó → hai dòng, mỗi dòng có người khai riêng.
   - Mã: DA-FR-002, 021, 030, 031, 033, 034; DA-BR-16, 20, 22; DA-SC-07, 08.
   - **Phải đỏ trước khi làm T035, T036.**
-- [ ] T033 [P] [US3] (BE) Test đồng thời trong `tests/availability/concurrency.test.js`: DA-AC-3.7 với 20 lượt đặt lịch × khai nghỉ, không lịch hẹn nào bị sót; hai người cùng hủy một khoảng nghỉ → một lần thành công và người hủy khớp lần đó.
-  - Mã: DA-FR-020, 033; DA-BR-09, 22; DA-SC-04.
+- [ ] T033 [P] [US3] (BE) Test đồng thời trong `tests/availability/concurrency.test.js`: DA-AC-3.7 với 20 lượt đặt lịch × khai nghỉ, không lịch hẹn nào bị sót; hai người cùng hủy một khoảng nghỉ → một lần thành công và người hủy khớp lần đó; hai yêu cầu khai **cùng một khoảng nghỉ** đồng thời, 20 lượt → đúng một 201, một 409, một dòng còn hiệu lực, không 500 (constitution VIII, chỉ mục `one_active_time_off_per_period`); hai lần sửa cùng một ca đồng thời → cả hai thành công, ca cuối nguyên vẹn theo một trong hai yêu cầu.
+  - Mã: DA-FR-017, 020, 033; DA-BR-09, 20, 22, 26; DA-SC-04.
   - **Phải đỏ trước khi làm T034, T036.**
 
 ### Implementation for User Story 3
@@ -265,7 +265,7 @@ DA-AC-4.8 đã làm ở T005, T010. DA-AC-4.16 làm ở pha US5 (T045), vì kh�
 
 ### Tests for User Story 4 ⚠️
 
-- [ ] T039 [US4] (BE) Test hủy lịch, danh sách chờ và khởi động lại trong `tests/availability/legacy-guards.test.js`: DA-AC-4.1, 4.2, 4.5, 4.7; thêm từ chối đề xuất và đề xuất hết hạn trên khung giờ bị khóa không sinh đề xuất mới; đề xuất đã quá hạn chưa quét vẫn thành `expired`.
+- [ ] T039 [US4] (BE) Test hủy lịch, danh sách chờ và khởi động lại trong `tests/availability/legacy-guards.test.js`: DA-AC-4.1, 4.2, 4.5, 4.7; thêm từ chối đề xuất và đề xuất hết hạn trên khung giờ bị khóa không sinh đề xuất mới; đề xuất đã quá hạn chưa quét vẫn thành `expired`; ca và giờ nghỉ giữa ca còn nguyên sau khi khởi động lại.
   - Mã: DA-FR-018, 022, 023, 025; DA-BR-10, 13, 14; DA-SC-02 (sau hủy lịch, đồng ý đề xuất, khởi động lại), DA-SC-05.
   - **Phải đỏ trước khi làm T043**: DA-AC-4.1, 4.2 và hai ca thêm. DA-AC-4.5, 4.7 xanh sẵn sau US3.
 - [ ] T040 [US4] (BE) Test thao tác của nhân viên trên khung giờ trong `tests/availability/legacy-guards.test.js`: DA-AC-4.4, 4.6, 4.9 đến 4.15, 4.17; thêm vừa sửa giờ vừa mở lại trong một yêu cầu (cả hai chiều), và đặt "còn trống" cho khung giờ vốn trống nhưng bị khóa → 409.
@@ -285,6 +285,7 @@ DA-AC-4.8 đã làm ở T005, T010. DA-AC-4.16 làm ở pha US5 (T045), vì kh�
   - Mã: DA-FR-020, 022, 023, 029; DA-BR-13, 14; DA-R-05, 12.
   - Xong khi: T039 và DA-AC-4.3 của T041 xanh; `tests/waitlist.test.js` xanh; `availabilityService` gọi `offerRepository`, không gọi `offerService`.
 - [ ] T044 [US4] (BE) `createSlot`, `updateSlot` trong `src/services/slotService.js` chạy trong giao dịch, khóa X bác sĩ, ghi trước kiểm sau, 409 `Bác sĩ nghỉ trong khoảng giờ này`, đóng đề xuất khi giờ mới rơi vào khoảng nghỉ; cho `createSlot`, `updateSlot` của `src/repositories/slotRepository.js` và `countActiveBySlot` của `src/repositories/appointmentRepository.js` nhận `client`.
+  - `findDetailedById` đọc qua pool nên không thấy dữ liệu chưa commit: đọc chi tiết **sau commit**, hoặc cho hàm nhận `client`. Làm sai thì `slot-management.test.js` đỏ (POST trả `null`, PUT trả dữ liệu cũ).
   - Mã: DA-FR-023, 024, 029; DA-BR-14, 19; DA-R-11; [existing-endpoints.md](./contracts/existing-endpoints.md) mục 1. Chờ T043.
   - Không báo lỗi mới khi không tìm thấy bác sĩ hay khung giờ lúc khóa: để câu lệnh cũ sinh đúng lỗi cũ. `src/routes/doctors.routes.js` không đổi.
   - Xong khi: T040, toàn bộ T041 và T042 xanh; `tests/regression/slot-management.test.js` và `tests/api.test.js` xanh.
@@ -321,7 +322,7 @@ DA-AC-5.9 đã làm ở T014, T015.
 - [ ] T049 [P] [US5] (UI) Test E2E DA-AC-5.1, 5.2, 5.4, 5.6 trong `tests/e2e/availability.spec.js`.
   - Mã: DA-AC-5.1, 5.2, 5.4, 5.6; DA-FR-002, 026, 027, 028, 032; DA-BR-16, 21.
   - **Phải đỏ trước khi làm T050**: DA-AC-5.1, 5.2, 5.6. DA-AC-5.4 có thể xanh sẵn.
-- [ ] T050 [US5] (UI) Khối "Tổng quan khung giờ", "Lịch hẹn cần xử lý", thanh số liệu và chế độ "Chỉ xem" trong `public/js/views/availability.js`, `public/index.html`, `public/styles.css`; cho bác sĩ chọn đồng nghiệp.
+- [ ] T050 [US5] (UI) Khối "Tổng quan khung giờ", "Lịch hẹn cần xử lý" và chế độ "Chỉ xem" trong `public/js/views/availability.js`, `public/index.html`, `public/styles.css`; cho bác sĩ chọn đồng nghiệp.
   - Mã: DA-FR-026, 027, 032; DA-BR-21, 23; DA-R-18. Cần T048 để chạy E2E.
   - Xong khi: T049 xanh; tình trạng khung giờ có chữ, không chỉ dựa vào màu; xem đồng nghiệp thì không có form hay nút.
 
@@ -373,7 +374,7 @@ Mã FR và BR của từng tiêu chí lấy từ dấu ngoặc cuối tiêu chí
 | DA-FR-014 | 2.3, 2.9, 2.15 | T024, T025 | T027, T029 |
 | DA-FR-015 | 2.10 | T026 | T012, T027 |
 | DA-FR-016 | 3.1, 3.4, 3.18 | T030, T037 | T036, T038 |
-| DA-FR-017 | 3.5 | T031 | T036 |
+| DA-FR-017 | 3.5 | T031, T033 | T036 |
 | DA-FR-018 | 3.1, 3.2, 3.3, 3.4, 3.12, 4.7 | T007, T030, T037, T039 | T012, T034 |
 | DA-FR-019 | 3.6, 3.13 | T031, T037 | T035, T036, T038 |
 | DA-FR-020 | 3.7, 4.3 | T007, T033, T041 | T012, T034, T036, T043 |
@@ -414,15 +415,15 @@ Mã FR và BR của từng tiêu chí lấy từ dấu ngoặc cuối tiêu chí
 | DA-BR-15 | 2.11 | T025, T031 | T027, T036 |
 | DA-BR-16 | 1.10, 1.11, 1.12, 1.14, 2.12, 2.13, 2.14, 3.11, 3.13, 3.14, 3.17, 4.8, 5.6 | T005, T014, T017, T024, T025, T031, T032, T037, T046, T049 | T010, T020, T036, T048 |
 | DA-BR-17 | 2.7 | T025 | T027, T035 |
-| DA-BR-18 | 3.12 | T007, T030 | T012, T034 |
+| DA-BR-18 | 3.12 | T007, T024, T030 | T012, T027, T034 |
 | DA-BR-19 | 4.4, 4.6, 4.9, 4.10, 4.11, 4.12, 4.13, 4.14, 4.17 | T040, T042 | T044 |
-| DA-BR-20 | 3.5, 3.9, 3.10, 3.18 | T004, T030, T031 | T009, T035, T036 |
+| DA-BR-20 | 3.5, 3.9, 3.10, 3.18 | T004, T030, T031, T033 | T009, T035, T036 |
 | DA-BR-21 | 5.5, 5.6 | T046, T049 | T048, T050 |
 | DA-BR-22 | 3.15, 3.16 | T004, T032, T033, T037 | T009, T035, T036, T038 |
 | DA-BR-23 | 5.7 | T045 | T047, T048, T050 |
 | DA-BR-24 | 2.15 | T024 | T027 |
 | DA-BR-25 | 4.16, 5.8 | T045 | T047, T048 |
-| DA-BR-26 | 1.13 | T017 | T020 |
+| DA-BR-26 | 1.13 | T017, T033 | T020 |
 
 ### Tiêu chí → task test
 
@@ -556,5 +557,5 @@ vào khung giờ không có bác sĩ. US5 thêm sau.
 | 3 | plan ghi "bốn tệp route cũ"; repo có năm (thêm `waitlist.routes.js`) | Cả năm đều không đổi |
 | 4 | plan không liệt kê `doc/backend-flows.md` và `doc/cicd.md`, dù hai tệp mô tả luồng và cổng sẽ đổi | Thêm vào T051 |
 | 5 | quickstart mục 6 dùng DB `medbook_test_e2e` nhưng chỉ hướng dẫn tạo `medbook_test` | T001 tạo cả hai; nên bổ sung một dòng vào quickstart |
-| 6 | Màn hình đăng nhập đang ghi "Vai trò 2, Tài khoản demo 8"; sau tính năng là 3 vai trò, 14 tài khoản. Spec và plan chưa nói | T015 **không tự đổi**; cần quyết định trước khi làm T015 |
-| 7 | CHK007 của `checklists/availability.md` còn `[ ]`; nhóm đã chấp nhận khoảng trống này (DA-Q-12 (k)) | `/speckit-implement` sẽ hỏi trước khi chạy tiếp; người điều phối xác nhận |
+| 6 | Màn hình đăng nhập đang ghi "Vai trò 2, Tài khoản demo 8"; sau tính năng là 3 vai trò, 14 tài khoản. Spec đã bổ sung ở DA-FR-035 | T015 sửa hai số này; T014 kiểm. Ô chọn nhanh vẫn 8 tài khoản |
+| 7 | CHK007 của `checklists/availability.md` còn `[ ]`; nhóm đã chấp nhận khoảng trống này (DA-Q-12 (k)) | Giữ `[ ]`; người điều phối đã cho đi tiếp vì khoảng trống có nguồn quyết định, không đánh `[x]` cho đẹp |

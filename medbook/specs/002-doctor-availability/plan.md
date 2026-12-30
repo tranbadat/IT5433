@@ -202,7 +202,7 @@ thông báo: không tìm thấy, không đủ quyền, đã hủy, hoặc đã k
 
 ### Giao diện
 
-`availabilityView` gồm thanh số liệu và năm khối:
+`availabilityView` gồm sáu khối:
 
 | Khối | Nội dung |
 | --- | --- |
