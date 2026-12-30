@@ -1,5 +1,76 @@
 const { pool } = require("./pool");
 
+/** Bỏ rồi thêm lại ràng buộc trong cùng một lần gửi, nên không có lúc nào bảng thiếu ràng buộc. */
+async function migrateDoctorAccounts() {
+  await pool.query(`
+    alter table users add column if not exists doctor_id integer references doctors(id);
+    alter table users drop constraint if exists users_role_check;
+    alter table users add constraint users_role_check check (
+      role in ('patient', 'staff') or (role = 'doctor' and doctor_id is not null)
+    );
+  `);
+}
+
+async function migrateWorkShifts() {
+  await pool.query(`
+    -- Khoảng một phần tử int4range(x, x, '[]') thay cho phép so "=" để không cần extension btree_gist.
+    -- Ngày 2000-01-01 chỉ để đổi giờ thành thời điểm cho kiểu khoảng.
+    create table if not exists work_shifts (
+      id serial primary key,
+      doctor_id integer not null references doctors(id),
+      weekday smallint not null check (weekday between 1 and 7),
+      start_time time not null,
+      end_time time not null,
+      slot_minutes integer not null default 30 check (slot_minutes between 10 and 120),
+      check (end_time > start_time),
+      check (end_time - start_time >= slot_minutes * interval '1 minute'),
+      constraint work_shifts_no_overlap exclude using gist (
+        int4range(doctor_id, doctor_id, '[]') with &&,
+        int4range(weekday, weekday, '[]') with &&,
+        tsrange(date '2000-01-01' + start_time, date '2000-01-01' + end_time) with &&
+      )
+    );
+
+    create table if not exists shift_breaks (
+      id serial primary key,
+      shift_id integer not null references work_shifts(id) on delete cascade,
+      start_time time not null,
+      end_time time not null,
+      check (end_time > start_time),
+      constraint shift_breaks_no_overlap exclude using gist (
+        int4range(shift_id, shift_id, '[]') with &&,
+        tsrange(date '2000-01-01' + start_time, date '2000-01-01' + end_time) with &&
+      )
+    );
+  `);
+}
+
+async function migrateTimeOff() {
+  await pool.query(`
+    create table if not exists time_off (
+      id serial primary key,
+      doctor_id integer not null references doctors(id),
+      starts_at timestamp not null,
+      ends_at timestamp not null,
+      reason varchar(200),
+      status varchar(20) not null default 'active' check (status in ('active', 'cancelled')),
+      created_by integer not null references users(id),
+      created_at timestamptz not null default now(),
+      cancelled_by integer references users(id),
+      cancelled_at timestamptz,
+      check (ends_at > starts_at),
+      constraint time_off_cancel_recorded check (
+        (status = 'active' and cancelled_by is null and cancelled_at is null)
+        or (status = 'cancelled' and cancelled_by is not null and cancelled_at is not null)
+      )
+    );
+
+    create unique index if not exists one_active_time_off_per_period
+      on time_off(doctor_id, starts_at, ends_at)
+      where status = 'active';
+  `);
+}
+
 async function migrate() {
   await pool.query(`
     create table if not exists patients (
@@ -87,66 +158,12 @@ async function migrate() {
       on appointment_offers(patient_id)
       where status = 'pending';
 
-    -- F04: tài khoản bác sĩ. Đặt sau bảng doctors vì cột tham chiếu tới bảng đó.
-    alter table users add column if not exists doctor_id integer references doctors(id);
-    alter table users drop constraint if exists users_role_check;
-    alter table users add constraint users_role_check check (
-      role in ('patient', 'staff') or (role = 'doctor' and doctor_id is not null)
-    );
-
-    -- Khoảng một phần tử int4range(x, x, '[]') thay cho phép so "=" để không cần extension btree_gist.
-    -- Ngày 2000-01-01 chỉ để đổi giờ thành thời điểm cho kiểu khoảng.
-    create table if not exists work_shifts (
-      id serial primary key,
-      doctor_id integer not null references doctors(id),
-      weekday smallint not null check (weekday between 1 and 7),
-      start_time time not null,
-      end_time time not null,
-      slot_minutes integer not null default 30 check (slot_minutes between 10 and 120),
-      check (end_time > start_time),
-      check (end_time - start_time >= slot_minutes * interval '1 minute'),
-      constraint work_shifts_no_overlap exclude using gist (
-        int4range(doctor_id, doctor_id, '[]') with &&,
-        int4range(weekday, weekday, '[]') with &&,
-        tsrange(date '2000-01-01' + start_time, date '2000-01-01' + end_time) with &&
-      )
-    );
-
-    create table if not exists shift_breaks (
-      id serial primary key,
-      shift_id integer not null references work_shifts(id) on delete cascade,
-      start_time time not null,
-      end_time time not null,
-      check (end_time > start_time),
-      constraint shift_breaks_no_overlap exclude using gist (
-        int4range(shift_id, shift_id, '[]') with &&,
-        tsrange(date '2000-01-01' + start_time, date '2000-01-01' + end_time) with &&
-      )
-    );
-
-    create table if not exists time_off (
-      id serial primary key,
-      doctor_id integer not null references doctors(id),
-      starts_at timestamp not null,
-      ends_at timestamp not null,
-      reason varchar(200),
-      status varchar(20) not null default 'active' check (status in ('active', 'cancelled')),
-      created_by integer not null references users(id),
-      created_at timestamptz not null default now(),
-      cancelled_by integer references users(id),
-      cancelled_at timestamptz,
-      check (ends_at > starts_at),
-      constraint time_off_cancel_recorded check (
-        (status = 'active' and cancelled_by is null and cancelled_at is null)
-        or (status = 'cancelled' and cancelled_by is not null and cancelled_at is not null)
-      )
-    );
-
-    create unique index if not exists one_active_time_off_per_period
-      on time_off(doctor_id, starts_at, ends_at)
-      where status = 'active';
-
   `);
+
+  // F04: đặt sau cùng vì các bảng này tham chiếu tới doctors và users.
+  await migrateDoctorAccounts();
+  await migrateWorkShifts();
+  await migrateTimeOff();
 }
 
 if (require.main === module) {
