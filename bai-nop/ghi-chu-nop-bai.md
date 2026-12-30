@@ -30,7 +30,7 @@ Tạo lại ZIP mỗi khi đổi SHA.
 | Trường | Nội dung |
 | --- | --- |
 | Commit / phiên bản bài nộp | `[NHÓM ĐIỀN: SHA đầy đủ từ mục 1]` |
-| Link repository / minh chứng HTTPS | `[NHÓM ĐIỀN: https://github.com/<chủ kho>/<tên kho>/tree/<SHA>]`, địa chỉ kho lấy bằng `git remote get-url origin` |
+| Link repository / minh chứng HTTPS | `https://github.com/tranbadat/IT5433/tree/[NHÓM ĐIỀN: SHA đầy đủ từ mục 1]` |
 | Tệp bài nộp | `medbook-nhom11.zip` |
 | Ghi chú hướng dẫn chạy / xem bài | Đoạn dưới |
 

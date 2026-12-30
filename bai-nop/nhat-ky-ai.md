@@ -109,6 +109,8 @@ một dòng (T057, `39d554e`); sau đó 30/30 lượt đạt.
 
 - **Con người chưa đọc duyệt mã.** Trong phiên này, thành viên nhóm trả lời câu hỏi nghiệp vụ; việc rà mã do agent làm. Agent rà soát dùng cùng mô hình với
   agent viết mã nên có thể bỏ sót cùng một loại lỗi.
+- **Lịch sử đã được viết lại một lần**, ngày 30/12/2026, trước khi đẩy lên GitHub: đổi tên và email tác giả của các commit F04 sang tài khoản GitHub cá nhân của
+  thành viên điều phối. Mã commit vì thế thay đổi, và các mã dẫn trong tài liệu được cập nhật theo. Ngày giờ, thứ tự, thông điệp và mã nguồn của từng commit giữ nguyên.
 - **Giờ commit không phải giờ viết.** Có lúc agent viết xong rồi mới tách commit. Ví dụ ở US2, commit test và commit mã cách nhau 18 giây, nên mã nhiều khả năng đã có
   sẵn khi test được commit. Lịch sử cho biết test được commit trước, không tự chứng minh test được viết trước.
 - **Lịch sử có commit test đỏ**, trái quy ước 3 ban đầu của [tasks.md](../medbook/specs/002-doctor-availability/tasks.md) ("không commit khi đang đỏ"). Agent điều phối

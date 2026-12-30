@@ -10,6 +10,7 @@ constitution và bộ test hồi quy cũ có sẵn trong commit gốc đó.
 
 | Thành viên | MSSV | Tài khoản GitHub | Phần đóng góp và commit |
 | --- | --- | --- | --- |
+| `[NHÓM ĐIỀN: họ tên]` | `[NHÓM ĐIỀN]` | `tranbadat` | Điều phối AI, trả lời ba vòng câu hỏi nghiệp vụ (DA-Q-01 đến DA-Q-14); mọi commit F04 tới nay |
 | `[NHÓM ĐIỀN: họ tên]` | `[NHÓM ĐIỀN]` | `[NHÓM ĐIỀN]` | `[NHÓM ĐIỀN: chỉ ghi phần có commit hoặc minh chứng kiểm được]` |
 
 ## Tài liệu trong thư mục này
