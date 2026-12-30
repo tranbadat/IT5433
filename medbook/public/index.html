@@ -348,6 +348,79 @@
 
         <!-- ───────────  LỊCH BÁC SĨ (bác sĩ và nhân viên)  ─────────── -->
         <section id="availabilityView" class="view hidden">
+          <section id="availabilityPicker" class="panel">
+            <header class="panel-head">
+              <div>
+                <h2>Lịch bác sĩ</h2>
+                <p id="availabilityHint"></p>
+              </div>
+            </header>
+            <form id="availabilityForm" class="newslot schedule-picker">
+              <label class="field">
+                <span class="field-label">Bác sĩ</span>
+                <select id="availabilityDoctor"></select>
+              </label>
+              <div id="availabilityRange" class="schedule-range hidden">
+                <label class="field">
+                  <span class="field-label">Từ ngày</span>
+                  <input id="availabilityFrom" type="date" />
+                </label>
+                <label class="field">
+                  <span class="field-label">Đến ngày</span>
+                  <input id="availabilityTo" type="date" />
+                </label>
+                <button type="submit" class="btn btn--quiet">Xem lịch</button>
+              </div>
+            </form>
+            <p id="availabilityWho" class="schedule-who hidden">
+              <span id="availabilityWhoName"></span>
+              <span id="availabilityReadonly" class="chip chip--pending hidden">Chỉ xem</span>
+            </p>
+          </section>
+
+          <div id="availabilityBody" class="cols hidden">
+            <div class="col">
+              <section id="shiftsPanel" class="panel">
+                <header class="panel-head">
+                  <div>
+                    <h2>Ca hằng tuần</h2>
+                    <p>Khuôn để mở khung giờ, lặp lại mỗi tuần. Đổi ca không ảnh hưởng khung giờ đã mở.</p>
+                  </div>
+                </header>
+                <form id="shiftForm" class="newslot" data-edit-only>
+                  <p id="shiftFormTitle" class="form-note hidden"></p>
+                  <div class="field-grid">
+                    <label class="field">
+                      <span class="field-label">Thứ</span>
+                      <select id="shiftWeekday"></select>
+                    </label>
+                    <label class="field">
+                      <span class="field-label">Lượt khám (phút)</span>
+                      <input id="shiftMinutes" type="number" inputmode="numeric" value="30" />
+                    </label>
+                    <label class="field">
+                      <span class="field-label">Bắt đầu</span>
+                      <input id="shiftStart" type="time" value="08:00" />
+                    </label>
+                    <label class="field">
+                      <span class="field-label">Kết thúc</span>
+                      <input id="shiftEnd" type="time" value="12:00" />
+                    </label>
+                  </div>
+                  <fieldset class="breaks">
+                    <legend class="field-label">Giờ nghỉ giữa ca</legend>
+                    <div id="shiftBreaks" class="break-list"></div>
+                    <button id="addBreak" type="button" class="btn btn--quiet btn--sm">Thêm giờ nghỉ</button>
+                  </fieldset>
+                  <div class="form-actions">
+                    <button id="shiftSubmit" type="submit" class="btn btn--primary">Thêm ca</button>
+                    <button id="shiftCancelEdit" type="button" class="btn btn--quiet hidden">Bỏ sửa</button>
+                  </div>
+                </form>
+                <div id="shiftList" class="rail-wrap"></div>
+              </section>
+            </div>
+          </div>
         </section>
       </main>
     </div>

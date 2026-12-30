@@ -31,6 +31,7 @@ import {
   renderSlotDoctorOptions,
   loadStaffAppointments,
 } from "./views/staff.js";
+import { bindAvailability, initAvailability, loadAvailability } from "./views/availability.js";
 
 /* ─────────────────────────────  Giao diện sáng / tối  ───────────────────────────── */
 
@@ -67,9 +68,11 @@ const NAV = {
     ["staffAppointments", "Lịch hẹn"],
     ["manageSlots", "Lịch làm việc"],
     ["staffWaitlist", "Danh sách chờ"],
+    ["availabilityView", "Lịch bác sĩ"],
   ],
   doctor: [
     ["availabilityView", "Lịch bác sĩ"],
+    ["shiftsPanel", "Ca hằng tuần"],
   ],
 };
 
@@ -117,8 +120,9 @@ const LOADERS = {
     loadManageSlots,
     loadWaitlist,
     loadOfferActivity,
+    () => loadAvailability(),
   ],
-  doctor: [],
+  doctor: [() => loadAvailability()],
 };
 
 async function loadAll() {
@@ -138,6 +142,7 @@ async function loadAfterLogin() {
     renderSlotDoctorOptions();
     renderWaitlistForm();
   }
+  if (state.user.role !== "patient") await initAvailability();
   await loadAll();
   if (state.user.role === "patient") startOfferPolling();
   else stopOfferPolling();
@@ -182,6 +187,8 @@ function bindEvents() {
   el("refreshOffers").addEventListener("click", guard(loadOfferActivity));
   el("waitlistForm").addEventListener("submit", guard(addToWaitlist));
   el("waitlistSpecialization").addEventListener("change", renderWaitlistDoctors);
+
+  bindAvailability(guard);
 
   window.addEventListener("medbook:reload", guard(loadAll));
 }
