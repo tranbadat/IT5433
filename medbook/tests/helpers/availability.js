@@ -180,6 +180,14 @@ function assertRejected(response, status, message) {
   assert.deepEqual(response.body, { error: message });
 }
 
+/** Gửi yêu cầu phải bị từ chối, và khẳng định dữ liệu của mọi bác sĩ liên quan không đổi. */
+async function assertRejectedUnchanged(doctorIds, send, status, message) {
+  const read = () => Promise.all(doctorIds.map(snapshotDoctor));
+  const before = await read();
+  assertRejected(await send(), status, message);
+  assert.deepEqual(await read(), before);
+}
+
 /** Chờ tới khi có đúng `count` phiên đang đợi khóa, để test đồng thời không dựa vào may rủi thời gian. */
 async function waitForLockWaiters(count) {
   for (let attempt = 0; attempt < LOCK_POLL_ATTEMPTS; attempt += 1) {
@@ -226,6 +234,7 @@ module.exports = {
   snapshotDoctor,
   slotRanges,
   assertRejected,
+  assertRejectedUnchanged,
   waitForLockWaiters,
   runConcurrently,
 };
