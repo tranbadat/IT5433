@@ -28,6 +28,8 @@ là quy tắc nghiệp vụ, `DA-SC` là tiêu chí thành công, `DA-Q` là câ
 | Lịch hẹn đang hoạt động | Lịch hẹn đã đặt hoặc đã xác nhận, chưa bị hủy |
 | Khoảng nghỉ còn hiệu lực | Khoảng nghỉ chưa bị hủy. Khoảng nghỉ đã qua vẫn khóa các khung giờ nằm trong nó, chỉ là không hủy được nữa |
 | Mở lại khung giờ | Nhân viên đặt trạng thái một khung giờ về "còn trống" bằng chức năng cũ; khác với "mở khung giờ" ở trên |
+| Người khai, người hủy | Tài khoản đã khai hoặc đã hủy một khoảng nghỉ; có thể là bác sĩ đó hoặc một nhân viên |
+| Đồng nghiệp | Bác sĩ khác với bác sĩ có lịch đang được xem |
 
 **Người thao tác.** Bác sĩ thao tác trên lịch của chính mình; nhân viên thao tác thay trên lịch của mọi bác
 sĩ (DA-Q-01). Tiêu chí nghiệm thu viết "bác sĩ" mô tả trường hợp bác sĩ tự làm. Khi nhân viên làm thay, quy tắc
@@ -51,6 +53,32 @@ Thành viên nhóm 11 trả lời bằng cách chọn trong các phương án AI
   → A: Chấp nhận cả 5. (04) Đổi ca không ảnh hưởng khung giờ đã mở. (05) Hỗ trợ cả nghỉ giữa ca hằng tuần và nghỉ
   vài giờ theo ngày. (06) Hủy khoảng nghỉ không mời danh sách chờ. (07) Dùng cùng đồng hồ UTC của hệ thống hiện
   tại. (08) Lượt khám 10–120 phút, mặc định 30 phút; mỗi lần mở tối đa 31 ngày; bỏ phần dư.
+
+### Session 2026-12-30 (vòng 2, sau khi rà checklist)
+
+Rà [checklists/availability.md](./checklists/availability.md) còn 13 mục chưa đạt. Thành viên nhóm 11 trả lời bằng cách chọn trong
+các phương án AI nêu.
+
+- Q: DA-Q-09 (CHK037) — Bác sĩ có được xem lịch làm việc, khoảng nghỉ và lý do nghỉ của bác sĩ khác không? → A: Xem
+  được, ẩn lý do nghỉ. (AI đề xuất không cho xem; nhóm chọn khác.) Phần chi tiết là **AI diễn giải từ câu trả lời** theo
+  nghĩa hẹp nhất: chỉ thấy ca, giờ nghỉ giữa ca và khoảng nghỉ còn hiệu lực; không thấy lý do, người khai, người hủy, khung
+  giờ và lịch hẹn; không thay đổi được gì.
+- Q: DA-Q-10 (CHK006) — Có cần lưu lại ai đã khai và ai đã hủy khoảng nghỉ không? → A: Có lưu và hiển thị. (AI đề xuất
+  không lưu; nhóm chọn khác.) Phần chi tiết là **AI diễn giải từ câu trả lời**: lưu cả thời điểm; người xem được là chính bác
+  sĩ đó và nhân viên; danh sách có thêm khoảng nghỉ đã hủy, vì nếu không thì không có chỗ hiện người hủy.
+- Q: DA-Q-11 (CHK019) — Nhân viên sửa giờ một khung đang có đề xuất chờ phản hồi, khiến khung đó rơi vào khoảng nghỉ thì
+  xử lý đề xuất thế nào? → A: Đóng đề xuất ngay. (Theo đề xuất của AI.)
+- Q: DA-Q-12 — Có chấp nhận các chi tiết còn lại do AI đề xuất không? → A: Chấp nhận tất cả.
+  - (a) Khung giờ có nhiều tình trạng hiện theo thứ tự: đã có lịch hẹn → khóa do nghỉ → bị chặn → trống.
+  - (b) Lý do bỏ qua khi mở khung giờ xét theo thứ tự: đã qua giờ → nghỉ → chồng giờ.
+  - (c) Lỗi cũ của chức năng tạo và sửa khung giờ giữ nguyên; yêu cầu thông báo tiếng Việt chỉ áp cho chức năng mới.
+  - (d) Lịch hẹn cần xử lý tính từ hôm nay.
+  - (e) Nhân viên luôn phải nêu bác sĩ.
+  - (f) Hai người cùng sửa một ca thì người gửi sau thắng.
+  - (g) Giờ muộn nhất là 23:59; không giới hạn số ngày của một khoảng nghỉ.
+  - (h) Email các tài khoản bác sĩ được ghi ở màn hình đăng nhập.
+  - (i) Lịch hẹn bị dời vào khoảng nghỉ chỉ hiện ở phần tổng quan, không có thông báo riêng.
+  - (k) Giao diện theo hệ thống sẵn có.
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -105,6 +133,14 @@ Không cần khung giờ hay lịch hẹn nào.
 12. **DA-AC-1.12** — **Given** nhân viên đang thêm ca, **When** nhân viên không nêu bác sĩ nào, hoặc nêu một
     bác sĩ không tồn tại, **Then** hệ thống từ chối, báo thiếu bác sĩ hoặc không tìm thấy bác sĩ tương ứng, và
     không lưu gì. *(DA-FR-031, DA-FR-030, DA-BR-16)*
+13. **DA-AC-1.13** — **Given** bác sĩ B và nhân viên cùng đang mở ca thứ Hai 08:00–12:00 không có giờ nghỉ, **When** bác sĩ B
+    lưu ca với giờ nghỉ 10:00–10:15, sau đó nhân viên lưu ca thành 08:00–11:00 không có giờ nghỉ, **Then** cả hai lần lưu
+    đều thành công và lịch cuối cùng đúng như nhân viên gửi: 08:00–11:00, không có giờ nghỉ. *(DA-FR-008, DA-BR-26)*
+14. **DA-AC-1.14** — **Given** bác sĩ B đã có một ca, **When** nhân viên sửa hoặc xóa ca đó mà không nêu bác sĩ, hoặc nêu bác
+    sĩ khác, **Then** hệ thống từ chối, báo thiếu bác sĩ hoặc không tìm thấy ca tương ứng, và ca không đổi. *(DA-FR-031,
+    DA-BR-16)*
+15. **DA-AC-1.15** — **Given** thứ Hai chưa có ca nào, **When** bác sĩ thêm ca 18:00–24:00, **Then** hệ thống từ chối vì giờ
+    không hợp lệ; **When** bác sĩ thêm ca 18:00–23:59, **Then** ca được lưu. *(DA-FR-005, DA-BR-02)*
 
 ---
 
@@ -167,6 +203,11 @@ nhập bằng bệnh nhân để xem và đặt một khung giờ vừa mở.
 14. **DA-AC-2.14** — **Given** nhân viên đang mở khung giờ, **When** nhân viên không nêu bác sĩ nào, hoặc nêu
     một bác sĩ không tồn tại, **Then** hệ thống từ chối, nêu đúng lý do, và không tạo khung giờ nào.
     *(DA-FR-031, DA-FR-030, DA-BR-16)*
+15. **DA-AC-2.15** — **Given** ca thứ Hai 08:00–12:00, lượt khám 30 phút, bác sĩ nghỉ 09:00–10:00 vào một ngày thứ Hai sắp
+    tới và nhân viên đã tạo tay khung giờ 09:30–10:30 trong ngày đó trước khi có khoảng nghỉ, **When** bác sĩ mở khung giờ cho
+    ngày đó, **Then** kết quả báo tạo 5 khung, bỏ qua 2 khung vì nghỉ và 1 khung vì chồng giờ; khung 09:30–10:00 có cả hai lý
+    do nhưng chỉ tính là nghỉ. Với hôm nay, khung đã qua giờ mà cũng nằm trong khoảng nghỉ chỉ tính là đã qua giờ.
+    *(DA-FR-014, DA-BR-24)*
 
 ---
 
@@ -231,6 +272,18 @@ tài khoản bệnh nhân rằng đúng những khung giờ giao với khoảng 
 14. **DA-AC-3.14** — **Given** nhân viên đang khai nghỉ, **When** nhân viên không nêu bác sĩ nào, hoặc nêu một
     bác sĩ không tồn tại, **Then** hệ thống từ chối, nêu đúng lý do, và không lưu gì. *(DA-FR-031, DA-FR-030,
     DA-BR-16)*
+15. **DA-AC-3.15** — **Given** nhân viên Mai đã đăng nhập, **When** Mai khai nghỉ cho bác sĩ B, kể cả khi yêu cầu cố ghi tên
+    người khác là người khai, **Then** khoảng nghỉ được lưu với người khai là Mai và thời điểm khai; bác sĩ B và nhân viên đều
+    thấy hai thông tin này trong danh sách khoảng nghỉ. *(DA-FR-033, DA-FR-034, DA-BR-22)*
+16. **DA-AC-3.16** — **Given** khoảng nghỉ do Mai khai cho bác sĩ B, **When** bác sĩ B hủy khoảng nghỉ đó rồi nhân viên thử hủy
+    lại lần nữa, **Then** lần hủy thứ hai bị từ chối; khi xem khoảng ngày có khoảng nghỉ này, danh sách vẫn hiện nó với tình
+    trạng đã hủy, người khai là Mai, người hủy là bác sĩ B và thời điểm của lần hủy thứ nhất; các khung giờ không còn bị nó
+    khóa. *(DA-FR-033, DA-FR-034, DA-FR-021, DA-BR-22)*
+17. **DA-AC-3.17** — **Given** bác sĩ B có một khoảng nghỉ còn hiệu lực, **When** nhân viên hủy khoảng nghỉ đó mà không nêu bác
+    sĩ, hoặc nêu bác sĩ khác, **Then** hệ thống từ chối, báo thiếu bác sĩ hoặc không tìm thấy khoảng nghỉ tương ứng, và khoảng
+    nghỉ vẫn còn hiệu lực. *(DA-FR-031, DA-BR-16)*
+18. **DA-AC-3.18** — **Given** bác sĩ có khung giờ trống vào ngày thứ 100 kể từ ngày mai, **When** bác sĩ khai nghỉ trọn 100 ngày
+    liền từ ngày mai, **Then** khoảng nghỉ được lưu và khung giờ đó không đặt được. *(DA-FR-016, DA-BR-20)*
 
 ---
 
@@ -294,6 +347,16 @@ phù hợp. Hủy lịch hẹn, rồi kiểm tra khung giờ không đặt đư�
 14. **DA-AC-4.14** — **Given** nhân viên vừa bị từ chối vì bác sĩ nghỉ, **When** khoảng nghỉ bị hủy và nhân viên
     thực hiện lại đúng thao tác đó, **Then** thao tác thành công với kết quả như hiện nay. *(DA-FR-024, DA-FR-021,
     DA-BR-19)*
+15. **DA-AC-4.15** — **Given** một khung giờ nằm ngoài khoảng nghỉ và đang có đề xuất chờ phản hồi, **When** nhân viên chỉ sửa
+    giờ khiến khung giờ rơi vào khoảng nghỉ, **Then** thao tác thành công với kết quả như hiện nay, đề xuất chuyển ngay sang
+    "không còn hiệu lực", bệnh nhân bấm đồng ý bị từ chối và không ai khác được mời vào khung giờ đó. *(DA-FR-023, DA-FR-024,
+    DA-BR-14)*
+16. **DA-AC-4.16** — **Given** một khung giờ có lịch hẹn đang hoạt động nằm ngoài khoảng nghỉ, **When** nhân viên chỉ sửa giờ
+    khiến khung giờ rơi vào khoảng nghỉ sắp tới, **Then** thao tác thành công với kết quả như hiện nay, lịch hẹn giữ nguyên
+    trạng thái, và lịch hẹn xuất hiện trong danh sách cần xử lý khi xem tổng quan lịch của bác sĩ. *(DA-FR-024, DA-FR-027,
+    DA-BR-25)*
+17. **DA-AC-4.17** — **Given** bác sĩ có khoảng nghỉ còn hiệu lực, **When** nhân viên tạo tay hoặc sửa một khung giờ với ngày
+    hoặc giờ sai định dạng, **Then** nhân viên nhận đúng lỗi như trước khi có tính năng này. *(DA-FR-029, DA-FR-030, DA-BR-19)*
 
 ---
 
@@ -301,7 +364,7 @@ phù hợp. Hủy lịch hẹn, rồi kiểm tra khung giờ không đặt đư�
 
 Bác sĩ xem trên một màn hình các ca, giờ nghỉ, khoảng nghỉ và tình trạng từng khung giờ của mình. Nhân
 viên xem được thông tin này của mọi bác sĩ và biết lịch hẹn nào rơi vào khoảng nghỉ để liên hệ bệnh
-nhân.
+nhân. Bác sĩ cũng xem được ca và khoảng nghỉ của đồng nghiệp để phối hợp, nhưng không thấy lý do nghỉ (DA-Q-09).
 
 **Why this priority**: Phần này giúp vận hành rõ ràng hơn nhưng không quyết định tính đúng đắn của các
 story trước.
@@ -323,6 +386,22 @@ sĩ, nhân viên và bệnh nhân rồi đối chiếu những gì mỗi ngườ
 4. **DA-AC-5.4** — **Given** bác sĩ đã khai nghỉ kèm lý do, **When** bệnh nhân tìm khung giờ hoặc cố
    xem lịch làm việc của bác sĩ, **Then** bệnh nhân chỉ thấy các khung giờ đặt được, không thấy khoảng
    nghỉ hay lý do nghỉ. *(DA-FR-028)*
+5. **DA-AC-5.5** — **Given** bác sĩ B có ca kèm giờ nghỉ giữa ca, một khoảng nghỉ còn hiệu lực có lý do, một khoảng nghỉ đã
+   hủy, khung giờ và một lịch hẹn nằm trong khoảng nghỉ, **When** bác sĩ A xem lịch của bác sĩ B, **Then** bác sĩ A thấy ca,
+   giờ nghỉ giữa ca, ngày và giờ của khoảng nghỉ còn hiệu lực; bác sĩ A không nhận được lý do nghỉ, người khai, người hủy,
+   khoảng nghỉ đã hủy, khung giờ hay lịch hẹn cần xử lý. *(DA-FR-032, DA-BR-21)*
+6. **DA-AC-5.6** — **Given** bác sĩ A đang xem lịch của bác sĩ B, **When** bác sĩ A tìm cách thêm, sửa, xóa ca, mở khung giờ, khai
+   hoặc hủy nghỉ cho bác sĩ B, **Then** màn hình không có thao tác nào để làm việc đó, và yêu cầu gửi thẳng tới hệ thống bị từ
+   chối vì không đủ quyền; lịch của bác sĩ B không đổi. *(DA-FR-002, DA-FR-032, DA-BR-16, DA-BR-21)*
+7. **DA-AC-5.7** — **Given** một khoảng nghỉ trùm lên ba khung giờ: một có lịch hẹn đang hoạt động, một bị nhân viên chặn và một
+   còn trống, **When** bác sĩ hoặc nhân viên xem tổng quan, **Then** khung thứ nhất hiện "đã có lịch hẹn" kèm dấu hiệu nằm trong
+   khoảng nghỉ, hai khung còn lại hiện "khóa do nghỉ". *(DA-FR-026, DA-BR-23)*
+8. **DA-AC-5.8** — **Given** một khoảng nghỉ còn hiệu lực trùm lên hai lịch hẹn đang hoạt động, một vào hôm qua và một ở ngày sắp
+   tới nằm ngoài khoảng ngày đang xem, **When** nhân viên xem tổng quan, **Then** danh sách cần xử lý có lịch hẹn sắp tới và
+   không có lịch hẹn hôm qua. *(DA-FR-027, DA-BR-25)*
+9. **DA-AC-5.9** — **Given** người dùng chưa đăng nhập, **When** người dùng mở màn hình đăng nhập, **Then** màn hình ghi email của
+   các tài khoản bác sĩ mẫu, đăng nhập được bằng các email đó, và danh sách chọn nhanh vẫn có đúng 8 tài khoản cũ.
+   *(DA-FR-035, DA-FR-003)*
 
 ---
 
@@ -355,6 +434,18 @@ sĩ, nhân viên và bệnh nhân rồi đối chiếu những gì mỗi ngườ
 - Việc mở khung giờ gặp lỗi giữa chừng: không khung giờ nào của lần đó được giữ lại (DA-FR-014).
 - Hủy khoảng nghỉ không làm phát sinh đề xuất cho danh sách chờ; các khung giờ trống trở lại được đặt
   trực tiếp (DA-BR-15).
+- Hai người cùng sửa một ca: lần gửi sau thay toàn bộ ca, gồm cả giờ nghỉ giữa ca; không có cảnh báo (DA-AC-1.13). Nếu lần
+  trước là xóa ca thì lần sửa sau bị từ chối vì không tìm thấy ca (DA-BR-26).
+- Ca và khoảng nghỉ theo giờ kết thúc muộn nhất lúc 23:59. Muốn nghỉ tới hết ngày thì khai nghỉ trọn ngày (DA-AC-1.15, DA-BR-02,
+  DA-BR-20).
+- Khung giờ dự kiến có nhiều lý do bỏ qua chỉ được tính một lần (DA-AC-2.15, DA-BR-24).
+- Nhân viên dời một khung giờ đang có lịch hẹn vào khoảng nghỉ: người khai nghỉ không được báo lúc đó; lịch hẹn hiện ở danh sách
+  cần xử lý trong phần tổng quan (DA-AC-4.16, DA-BR-25).
+- Khai nghỉ, hủy, rồi khai lại đúng khoảng đó: được nhận. Danh sách hiện cả hai lần, mỗi lần có người khai riêng (DA-BR-20,
+  DA-BR-22).
+- Hai người cùng hủy một khoảng nghỉ một lúc: chỉ một lần thành công, và người hủy được ghi là người của lần đó (DA-AC-3.16,
+  DA-BR-22).
+- Bác sĩ xem lịch của một bác sĩ không tồn tại: bị từ chối vì không tìm thấy bác sĩ (DA-FR-032).
 
 ## Requirements *(mandatory)*
 
@@ -367,26 +458,30 @@ sĩ, nhân viên và bệnh nhân rồi đối chiếu những gì mỗi ngườ
   sĩ, với cùng quy tắc kiểm dữ liệu và cùng tác động lên lịch.
 - **DA-FR-002**: Bác sĩ MUST chỉ thay đổi được lịch của chính mình. Hệ thống MUST từ chối yêu cầu của một bác
   sĩ nhằm thay đổi lịch của bác sĩ khác và mọi yêu cầu thay đổi lịch từ bệnh nhân, bất kể yêu cầu đến từ màn
-  hình nào.
+  hình nào. Quyền xem lịch của đồng nghiệp (DA-FR-032) MUST không kèm quyền thay đổi nào.
 - **DA-FR-003**: Tài khoản bác sĩ MUST không có thêm quyền nào trên chức năng cũ dành cho bệnh nhân và nhân
   viên, đặc biệt là quyền đặt, xác nhận và hủy lịch hẹn. Danh sách tài khoản demo hiện có MUST giữ đúng 8 tài
   khoản bệnh nhân và nhân viên.
-- **DA-FR-031**: Khi nhân viên làm thay, yêu cầu MUST nêu rõ bác sĩ nào. Hệ thống MUST từ chối yêu cầu thiếu bác
-  sĩ hoặc nêu bác sĩ không tồn tại, và MUST không tự chọn bác sĩ thay cho nhân viên.
+- **DA-FR-031**: Mọi yêu cầu của nhân viên trên lịch của bác sĩ MUST nêu rõ bác sĩ nào, gồm cả khi xem, sửa ca hay hủy một
+  khoảng nghỉ đã có. Hệ thống MUST từ chối yêu cầu thiếu bác sĩ, nêu bác sĩ không tồn tại, hoặc nêu bác sĩ không phải chủ
+  của ca hay khoảng nghỉ đó, và MUST không tự chọn bác sĩ thay cho nhân viên.
+- **DA-FR-035**: Màn hình đăng nhập MUST ghi email của các tài khoản bác sĩ mẫu để người dùng thử biết cách đăng nhập. Danh sách
+  chọn nhanh cũ không đổi (DA-FR-003).
 
 **Lịch làm việc hằng tuần**
 
 - **DA-FR-004**: Hệ thống MUST cho phép thêm, sửa, xóa và xem ca làm việc. Mỗi ca gồm thứ trong tuần,
   giờ bắt đầu, giờ kết thúc và độ dài một lượt khám. Một thứ có thể có nhiều ca.
 - **DA-FR-005**: Hệ thống MUST từ chối ca có giờ kết thúc không sau giờ bắt đầu, ca chồng giờ với ca
-  khác cùng thứ của cùng bác sĩ, và độ dài lượt khám ngoài giới hạn.
+  khác cùng thứ của cùng bác sĩ, giờ muộn hơn 23:59, và độ dài lượt khám ngoài giới hạn.
 - **DA-FR-006**: Hệ thống MUST cho phép thêm, sửa và xóa giờ nghỉ giữa ca, và MUST từ chối giờ nghỉ nằm
   ngoài ca dù chỉ một phần, có giờ kết thúc không sau giờ bắt đầu, hoặc chồng với giờ nghỉ khác trong
   ca.
 - **DA-FR-007**: Sửa hoặc xóa ca và giờ nghỉ giữa ca MUST không làm thay đổi khung giờ đã mở và lịch
   hẹn đã có.
 - **DA-FR-008**: Khi nhiều yêu cầu thay đổi lịch của cùng một bác sĩ đến đồng thời, hệ thống MUST bảo
-  đảm kết quả cuối cùng không có hai ca chồng giờ.
+  đảm kết quả cuối cùng không có hai ca chồng giờ. Khi hai người cùng sửa một ca, lần gửi sau MUST thay toàn bộ nội dung
+  của lần gửi trước.
 
 **Khung giờ có thể đặt khám**
 
@@ -401,7 +496,8 @@ sĩ, nhân viên và bệnh nhân rồi đối chiếu những gì mỗi ngườ
 - **DA-FR-013**: Hệ thống MUST từ chối khoảng ngày bắt đầu trước hôm nay, có ngày cuối trước ngày đầu,
   hoặc dài hơn 31 ngày.
 - **DA-FR-014**: Một lần mở khung giờ MUST hoặc hoàn tất trọn vẹn hoặc không tạo gì. Kết quả MUST nêu số
-  khung giờ đã tạo, số bị bỏ qua và lý do bỏ qua; nếu khoảng ngày không có ca làm việc thì nói rõ.
+  khung giờ đã tạo, số bị bỏ qua và lý do bỏ qua; nếu khoảng ngày không có ca làm việc thì nói rõ. Mỗi khung bị bỏ qua
+  MUST chỉ được tính một lần, theo thứ tự lý do ở DA-BR-24.
 - **DA-FR-015**: Khi nhiều lần mở khung giờ cho cùng một bác sĩ diễn ra đồng thời, hệ thống MUST không
   tạo khung giờ trùng hoặc chồng nhau.
 
@@ -409,7 +505,7 @@ sĩ, nhân viên và bệnh nhân rồi đối chiếu những gì mỗi ngườ
 
 - **DA-FR-016**: Hệ thống MUST cho phép khai khoảng nghỉ trọn ngày cho một hoặc nhiều ngày liền nhau
   (tính cả ngày đầu và ngày cuối), hoặc khoảng nghỉ theo giờ trong một ngày, kèm lý do không bắt buộc
-  dài tối đa 200 ký tự.
+  dài tối đa 200 ký tự. Số ngày của một khoảng nghỉ không bị giới hạn. Khoảng nghỉ theo giờ kết thúc muộn nhất lúc 23:59.
 - **DA-FR-017**: Hệ thống MUST từ chối khoảng nghỉ có ngày hoặc giờ bị đảo ngược, đã trôi qua hoàn toàn,
   hoặc trùng khớp với một khoảng nghỉ còn hiệu lực của cùng bác sĩ.
 - **DA-FR-018**: Mọi khung giờ của bác sĩ giao với khoảng nghỉ còn hiệu lực, kể cả khung giờ do nhân viên
@@ -423,6 +519,12 @@ sĩ, nhân viên và bệnh nhân rồi đối chiếu những gì mỗi ngườ
 - **DA-FR-021**: Hệ thống MUST cho phép hủy khoảng nghỉ chưa kết thúc. Sau khi hủy, mỗi khung giờ trở về
   đúng tình trạng của nó nếu không có khoảng nghỉ đó: khung còn trống đặt được lại, khung bị chặn vẫn bị
   chặn, khung có lịch hẹn vẫn giữ lịch hẹn, khung còn bị khoảng nghỉ khác trùm lên vẫn bị khóa.
+- **DA-FR-033**: Hệ thống MUST lưu người khai và thời điểm khai của mỗi khoảng nghỉ, cùng người hủy và thời điểm hủy nếu bị
+  hủy. Hai người này MUST được lấy từ tài khoản đang đăng nhập; hệ thống MUST bỏ qua mọi giá trị người khai hay người hủy do
+  yêu cầu gửi lên. Thông tin đã lưu MUST không thay đổi về sau.
+- **DA-FR-034**: Danh sách khoảng nghỉ MUST hiện người khai, người hủy và các thời điểm tương ứng cho chính bác sĩ đó và cho nhân
+  viên. Danh sách MUST gồm cả khoảng nghỉ đã hủy có phần chung với khoảng ngày đang xem, và phân biệt được chúng với khoảng
+  nghỉ còn hiệu lực.
 
 **Tương tác với chức năng đang có**
 
@@ -430,12 +532,13 @@ sĩ, nhân viên và bệnh nhân rồi đối chiếu những gì mỗi ngườ
   nhưng khung giờ MUST không đặt được khi khoảng nghỉ còn hiệu lực.
 - **DA-FR-023**: Hệ thống MUST không tạo đề xuất danh sách chờ cho khung giờ bị khóa do nghỉ, dù việc xét
   khung giờ do hủy lịch, mở lại khung giờ, từ chối hay hết hạn đề xuất gây ra. Đề xuất đang chờ phản hồi
-  cho khung giờ vừa bị khóa MUST chuyển ngay sang "không còn hiệu lực". Mở khung giờ mới và hủy khoảng
+  cho khung giờ vừa bị khóa MUST chuyển ngay sang "không còn hiệu lực", dù khung giờ bị khóa do khai nghỉ hay do nhân viên
+  sửa giờ khiến nó rơi vào khoảng nghỉ. Mở khung giờ mới và hủy khoảng
   nghỉ MUST không kích hoạt danh sách chờ.
 - **DA-FR-024**: Khi nhân viên tạo tay một khung giờ, hoặc đặt trạng thái một khung giờ về "còn trống", mà khung
   giờ đó giao với khoảng nghỉ còn hiệu lực của chính bác sĩ đó, hệ thống MUST từ chối với mã 409, báo bác sĩ nghỉ
   trong khoảng giờ này, và không đổi dữ liệu. Các điều kiện từ chối cũ MUST được xét trước và giữ nguyên thông
-  báo. Mọi thao tác khác của nhân viên trên khung giờ, gồm chặn giờ và chỉ sửa giờ, MUST giữ như cũ.
+  báo. Mọi thao tác khác của nhân viên trên khung giờ, gồm chặn giờ và chỉ sửa giờ, MUST giữ kết quả trả về như cũ.
 - **DA-FR-025**: Ca làm việc, khoảng nghỉ và hiệu lực của khoảng nghỉ MUST còn nguyên sau khi ứng dụng
   khởi động lại, kể cả khi dữ liệu mẫu được nạp lại.
 
@@ -443,9 +546,13 @@ sĩ, nhân viên và bệnh nhân rồi đối chiếu những gì mỗi ngườ
 
 - **DA-FR-026**: Bác sĩ MUST xem được ca, giờ nghỉ giữa ca, khoảng nghỉ và khung giờ của mình trong một
   khoảng ngày, và phân biệt được khung giờ còn trống, đã có lịch hẹn, bị nhân viên chặn và bị khóa do
-  nghỉ.
+  nghỉ. Khung giờ thuộc nhiều tình trạng MUST hiện theo thứ tự ở DA-BR-23; khung giờ có lịch hẹn nằm trong khoảng nghỉ
+  MUST có dấu hiệu riêng.
 - **DA-FR-027**: Nhân viên MUST xem được lịch làm việc và khoảng nghỉ của mọi bác sĩ, kèm danh sách lịch
-  hẹn đang hoạt động nằm trong khoảng nghỉ và thông tin liên hệ của bệnh nhân.
+  hẹn đang hoạt động nằm trong khoảng nghỉ và thông tin liên hệ của bệnh nhân. Danh sách này MUST gồm mọi lịch hẹn từ hôm
+  nay trở đi, không phụ thuộc khoảng ngày đang xem, và phản ánh đúng tình hình tại lúc xem.
+- **DA-FR-032**: Bác sĩ MUST xem được ca, giờ nghỉ giữa ca và khoảng nghỉ còn hiệu lực của đồng nghiệp. Hệ thống MUST không cung
+  cấp cho đồng nghiệp lý do nghỉ, người khai, người hủy, khoảng nghỉ đã hủy, khung giờ và lịch hẹn cần xử lý.
 - **DA-FR-028**: Bệnh nhân MUST chỉ thấy khung giờ đặt được; hệ thống MUST không cho bệnh nhân xem khoảng
   nghỉ và lý do nghỉ của bác sĩ.
 
@@ -455,8 +562,9 @@ sĩ, nhân viên và bệnh nhân rồi đối chiếu những gì mỗi ngườ
   ngoại lệ là điều kiện từ chối mới ở DA-FR-024. Kết quả cũ MUST không xuất hiện trạng thái khung giờ mới ngoài
   "còn trống" và "đã đặt". Với bác sĩ không có khoảng nghỉ, hành vi MUST giống hệt trước đây, kể cả việc nhân viên
   tạo được khung giờ chồng nhau, giờ ngược hoặc ở ngày đã qua.
-- **DA-FR-030**: Mọi yêu cầu bị từ chối MUST kèm thông báo tiếng Việt ngắn, nêu đúng lý do và không lộ chi
-  tiết kỹ thuật, kể cả khi ngày hoặc giờ gửi lên sai định dạng.
+- **DA-FR-030**: Mọi yêu cầu bị chức năng mới từ chối MUST kèm thông báo tiếng Việt ngắn, nêu đúng lý do và không lộ chi
+  tiết kỹ thuật, kể cả khi ngày hoặc giờ gửi lên sai định dạng. Yêu cầu này áp dụng cho các chức năng mới và cho lần từ
+  chối mới ở DA-FR-024; các lỗi khác của chức năng tạo và sửa khung giờ cũ giữ nguyên theo DA-FR-029.
 
 ### Ngoại lệ với nguyên tắc I của constitution
 
@@ -482,11 +590,14 @@ Cột **Nguồn quyết định** dùng các cách ghi sau.
 - **Nhóm 11 chọn**: thành viên nhóm chọn một phương án trong câu hỏi riêng về quy tắc đó.
 - **AI đề xuất, nhóm 11 chấp nhận**: AI viết quy tắc, nhóm chấp nhận. Ghi chú "phần giả định nhỏ" nghĩa là quy tắc
   được chấp nhận chung trong gói DA-Q-04…08, không được hỏi riêng.
+- **AI diễn giải từ câu trả lời**: nhóm chọn hướng, AI viết phần chi tiết của quy tắc; phần chi tiết chưa được hỏi riêng.
+
+DA-Q-01 đến DA-Q-08 thuộc vòng 1, DA-Q-09 đến DA-Q-12 thuộc vòng 2, cùng ngày 2026-12-30.
 
 | Mã | Quy tắc | Nguồn quyết định |
 | --- | --- | --- |
 | **DA-BR-01** | Khoảng giờ gồm giờ bắt đầu và không gồm giờ kết thúc. Hai khoảng chồng nhau khi có phần chung; chỉ chạm biên thì không chồng. | AI đề xuất, nhóm 11 chấp nhận 2026-12-30 (gói DA-Q-04…08, phần giả định nhỏ) |
-| **DA-BR-02** | Ca nằm gọn trong một ngày, giờ kết thúc sau giờ bắt đầu. Các ca cùng thứ của một bác sĩ không chồng nhau. | AI đề xuất, nhóm 11 chấp nhận 2026-12-30 (gói DA-Q-04…08, phần giả định nhỏ) |
+| **DA-BR-02** | Ca nằm gọn trong một ngày, giờ kết thúc sau giờ bắt đầu. Giờ muộn nhất là 23:59. Các ca cùng thứ của một bác sĩ không chồng nhau. | AI đề xuất, nhóm 11 chấp nhận 2026-12-30 (gói DA-Q-04…08, phần giả định nhỏ); giờ muộn nhất: DA-Q-12 (g) |
 | **DA-BR-03** | Giờ nghỉ giữa ca nằm trọn trong ca, được chạm biên ca, và không chồng giờ nghỉ khác. Không được sửa ca khiến giờ nghỉ rơi ra ngoài. | Đề (thời gian nghỉ). Cách diễn giải: AI đề xuất, nhóm 11 chấp nhận 2026-12-30, DA-Q-05 |
 | **DA-BR-04** | Độ dài lượt khám là số nguyên từ 10 đến 120 phút, mặc định 30 phút, không dài hơn ca. | AI đề xuất, nhóm 11 chấp nhận 2026-12-30, DA-Q-08; mặc định 30 phút theo dữ liệu mẫu hiện có |
 | **DA-BR-05** | Khung giờ được chia từ đầu mỗi đoạn làm việc liên tục, là phần ca còn lại sau khi trừ giờ nghỉ giữa ca. Phần dư cuối đoạn bị bỏ. | AI đề xuất, nhóm 11 chấp nhận 2026-12-30, DA-Q-08 |
@@ -498,13 +609,19 @@ Cột **Nguồn quyết định** dùng các cách ghi sau.
 | **DA-BR-11** | Ca làm việc là khuôn để mở khung giờ, không phải bộ lọc đặt lịch. Khung giờ ngoài ca vẫn đặt được. Đổi ca không đổi khung giờ đã mở. | AI đề xuất, nhóm 11 chấp nhận 2026-12-30, DA-Q-04 |
 | **DA-BR-12** | Khai nghỉ được nhận dù trong khoảng đó có lịch hẹn đang hoạt động. Lịch hẹn giữ nguyên trạng thái, được liệt kê cho người khai và nhân viên. Hệ thống không tự hủy; nhân viên liên hệ bệnh nhân và xử lý. | Nhóm 11 chọn 2026-12-30, DA-Q-02, theo đề xuất của AI |
 | **DA-BR-13** | Hủy lịch hẹn trong khoảng nghỉ không làm khung giờ đặt được trở lại và không kích hoạt danh sách chờ. | Đề (bác sĩ nghỉ thì không nhận khám). Ngoại lệ mới của 001/FR-006: AI đề xuất, nhóm 11 chấp nhận 2026-12-30 (gói DA-Q-04…08, phần giả định nhỏ) |
-| **DA-BR-14** | Đề xuất bị khoảng nghỉ vô hiệu mang trạng thái "không còn hiệu lực", không tính là từ chối hay hết hạn. Bệnh nhân vẫn có thể được mời lại vào khung giờ đó về sau. | Đã chốt: 001/FR-013 và 001/FR-015. Áp dụng cho khoảng nghỉ: AI đề xuất, nhóm 11 chấp nhận 2026-12-30 (gói DA-Q-04…08, phần giả định nhỏ) |
+| **DA-BR-14** | Đề xuất bị khoảng nghỉ vô hiệu mang trạng thái "không còn hiệu lực", không tính là từ chối hay hết hạn. Bệnh nhân vẫn có thể được mời lại vào khung giờ đó về sau. Áp dụng cả khi khung giờ bị khóa vì nhân viên sửa giờ. | Đã chốt: 001/FR-013 và 001/FR-015. Áp dụng cho khoảng nghỉ: AI đề xuất, nhóm 11 chấp nhận 2026-12-30 (gói DA-Q-04…08, phần giả định nhỏ). Khi nhân viên sửa giờ: nhóm 11 chọn 2026-12-30, DA-Q-11, theo đề xuất của AI |
 | **DA-BR-15** | Mở khung giờ mới và hủy khoảng nghỉ không kích hoạt danh sách chờ. | Khung giờ mới: đã chốt ở 001/FR-006. Hủy khoảng nghỉ: AI đề xuất, nhóm 11 chấp nhận 2026-12-30, DA-Q-06 |
-| **DA-BR-16** | Bác sĩ chỉ thay đổi lịch của mình và không có quyền trên lịch hẹn. Nhân viên xem và thay đổi được lịch của mọi bác sĩ, kể cả phần do bác sĩ tự khai, và phải nêu rõ bác sĩ nào. Bệnh nhân không thay đổi được lịch của bác sĩ. | Đã chốt: constitution, ràng buộc kiểm quyền sở hữu. Phạm vi vai trò: nhóm 11 chọn 2026-12-30, DA-Q-01, khác đề xuất của AI |
+| **DA-BR-16** | Bác sĩ chỉ thay đổi lịch của mình và không có quyền trên lịch hẹn. Nhân viên xem và thay đổi được lịch của mọi bác sĩ, kể cả phần do bác sĩ tự khai, và phải nêu rõ bác sĩ nào trong mọi yêu cầu. Bệnh nhân không thay đổi được lịch của bác sĩ. | Đã chốt: constitution, ràng buộc kiểm quyền sở hữu. Phạm vi vai trò: nhóm 11 chọn 2026-12-30, DA-Q-01, khác đề xuất của AI. Nêu bác sĩ trong mọi yêu cầu: AI đề xuất, nhóm 11 chấp nhận, DA-Q-12 (e) |
 | **DA-BR-17** | "Hôm nay" và "bây giờ" lấy theo cùng đồng hồ UTC mà chức năng xem khung giờ và danh sách chờ đang dùng. | AI đề xuất, nhóm 11 chấp nhận 2026-12-30, DA-Q-07; liên quan HT-GAP-23 |
 | **DA-BR-18** | Khung giờ cũ có giờ kết thúc không sau giờ bắt đầu được xét theo giờ bắt đầu: nó giao với một khoảng nếu giờ bắt đầu nằm trong khoảng đó. | AI đề xuất, nhóm 11 chấp nhận 2026-12-30 (gói DA-Q-04…08, phần giả định nhỏ); liên quan HT-GAP-05 |
 | **DA-BR-19** | Nhân viên không tạo tay và không đặt về "còn trống" được khung giờ giao với khoảng nghỉ còn hiệu lực của bác sĩ đó. Thứ tự xét: lỗi cũ trước (thiếu trường, trạng thái không hợp lệ, không tìm thấy, đang có lịch hẹn), khoảng nghỉ sau cùng. Chặn giờ và chỉ sửa giờ không bị từ chối. Muốn mở khung giờ thì hủy khoảng nghỉ trước. | Nhóm 11 chọn 2026-12-30, DA-Q-03, khác đề xuất của AI. Thứ tự xét và phạm vi hẹp: suy từ nguyên tắc I của constitution |
-| **DA-BR-20** | Các khoảng nghỉ của một bác sĩ được chồng nhau nhưng không được trùng khớp. Khoảng nghỉ đã kết thúc được giữ làm lịch sử, không hủy được. | AI đề xuất, nhóm 11 chấp nhận 2026-12-30 (gói DA-Q-04…08, phần giả định nhỏ) |
+| **DA-BR-20** | Các khoảng nghỉ của một bác sĩ được chồng nhau nhưng không được trùng khớp. Khoảng nghỉ đã kết thúc được giữ làm lịch sử, không hủy được. Không giới hạn số ngày; nghỉ theo giờ kết thúc muộn nhất lúc 23:59. | AI đề xuất, nhóm 11 chấp nhận 2026-12-30 (gói DA-Q-04…08, phần giả định nhỏ); hai giới hạn cuối: DA-Q-12 (g) |
+| **DA-BR-21** | Bác sĩ xem được ca, giờ nghỉ giữa ca và khoảng nghỉ còn hiệu lực của đồng nghiệp, không thấy lý do nghỉ và không thay đổi được gì. Người khai, người hủy, khoảng nghỉ đã hủy, khung giờ và lịch hẹn cũng không được cung cấp. | Được xem, ẩn lý do: nhóm 11 chọn 2026-12-30, DA-Q-09, khác đề xuất của AI. Các phần không cung cấp khác: AI diễn giải từ câu trả lời theo nghĩa hẹp nhất |
+| **DA-BR-22** | Mỗi khoảng nghỉ ghi người khai, người hủy và thời điểm tương ứng, lấy từ tài khoản đang đăng nhập, không sửa được về sau. Chỉ chính bác sĩ đó và nhân viên xem được. Khoảng nghỉ đã hủy vẫn nằm trong danh sách của khoảng ngày liên quan. | Lưu và hiển thị: nhóm 11 chọn 2026-12-30, DA-Q-10, khác đề xuất của AI. Thời điểm, người được xem và việc hiện khoảng nghỉ đã hủy: AI diễn giải từ câu trả lời |
+| **DA-BR-23** | Khung giờ thuộc nhiều tình trạng hiện tình trạng đứng trước trong thứ tự: đã có lịch hẹn, khóa do nghỉ, bị nhân viên chặn, còn trống. | AI đề xuất, nhóm 11 chấp nhận 2026-12-30, DA-Q-12 (a) |
+| **DA-BR-24** | Khung giờ dự kiến có nhiều lý do bỏ qua chỉ tính theo lý do đứng trước trong thứ tự: đã tới hoặc đã qua giờ, giao khoảng nghỉ, chồng khung giờ đã có. | AI đề xuất, nhóm 11 chấp nhận 2026-12-30, DA-Q-12 (b) |
+| **DA-BR-25** | Danh sách lịch hẹn cần xử lý ở phần tổng quan gồm lịch hẹn đang hoạt động từ hôm nay trở đi, tính cả các giờ đã qua của hôm nay. Lịch hẹn bị dời vào khoảng nghỉ chỉ hiện ở đây, không có thông báo riêng. Kết quả của một lần khai nghỉ vẫn liệt kê mọi lịch hẹn đang hoạt động trong khoảng vừa khai. | AI đề xuất, nhóm 11 chấp nhận 2026-12-30, DA-Q-12 (d) và (i). Các giờ đã qua của hôm nay và kết quả khai nghỉ: AI diễn giải từ câu trả lời, giữ đúng DA-FR-019 |
+| **DA-BR-26** | Hai người cùng sửa một ca thì lần gửi sau thay toàn bộ ca, gồm cả giờ nghỉ giữa ca, và không có cảnh báo. | AI đề xuất, nhóm 11 chấp nhận 2026-12-30, DA-Q-12 (f) |
 
 ### Key Entities
 
@@ -512,7 +629,8 @@ Cột **Nguồn quyết định** dùng các cách ghi sau.
   Có thể có nhiều giờ nghỉ giữa ca.
 - **Giờ nghỉ giữa ca**: thuộc về một ca; gồm giờ bắt đầu và giờ kết thúc.
 - **Khoảng nghỉ**: thuộc về một bác sĩ; gồm ngày đầu, ngày cuối, giờ bắt đầu và kết thúc nếu nghỉ theo
-  giờ, lý do (không bắt buộc) và tình trạng (còn hiệu lực hoặc đã hủy).
+  giờ, lý do (không bắt buộc), tình trạng (còn hiệu lực hoặc đã hủy), người khai, thời điểm khai, người hủy và thời điểm hủy
+  (nếu đã hủy).
 - **Tài khoản bác sĩ**: loại tài khoản mới, gắn với đúng một bác sĩ.
 - **Bác sĩ, Khung giờ, Lịch hẹn, Đề xuất danh sách chờ, Tài khoản bệnh nhân và nhân viên**: đã có trong hệ thống. Tính năng này
   tạo thêm khung giờ và đóng đề xuất theo quy tắc trên, không định nghĩa lại các thực thể đó.
@@ -535,6 +653,8 @@ Cột **Nguồn quyết định** dùng các cách ghi sau.
 - **DA-SC-06**: 14 kiểm thử tích hợp cũ và toàn bộ kiểm thử hồi quy hiện có vẫn đạt mà không bị sửa.
 - **DA-SC-07**: Không có thao tác nào của một bác sĩ làm thay đổi được lịch của bác sĩ khác, và không có thao tác
   nào của bệnh nhân làm thay đổi được lịch của bác sĩ.
+- **DA-SC-08**: 100% khoảng nghỉ trong danh sách nêu đúng người khai, và 100% khoảng nghỉ đã hủy nêu đúng người hủy, khi người xem
+  là bác sĩ đó hoặc nhân viên. Không lần xem nào của đồng nghiệp hay bệnh nhân trả về lý do nghỉ.
 
 ## Assumptions
 
@@ -554,11 +674,15 @@ Các giả định dưới đây do **AI đề xuất, nhóm 11 chấp nhận ng
 - **Bác sĩ chỉ thấy khung giờ đã có lịch hẹn hay chưa**, không thấy số điện thoại bệnh nhân. Vì vậy danh sách
   lịch hẹn bị ảnh hưởng trả cho bác sĩ chỉ gồm ngày và giờ khám, còn danh sách trả cho nhân viên có thêm tên và số
   điện thoại. Nhân viên là người liên hệ bệnh nhân.
-- **Bác sĩ không xem được lịch làm việc, khoảng nghỉ và lý do nghỉ của bác sĩ khác.** `[CẦN XÁC NHẬN]` Nhóm mới
-  quyết định quyền sửa ở DA-Q-01, chưa nói về quyền xem. AI đề xuất không cho xem vì lý do nghỉ là thông tin riêng;
-  nhóm 11 cần xác nhận.
+- **Bác sĩ xem được lịch của đồng nghiệp để phối hợp, không thấy lý do nghỉ** (nhóm 11 chọn ở DA-Q-09, thay giả định trước đây của
+  AI là không cho xem). Phạm vi thông tin ở DA-BR-21 là AI diễn giải theo nghĩa hẹp nhất.
+- **Người khai và người hủy hiện bằng tên và vai trò của tài khoản** (AI diễn giải từ DA-Q-10). Các tài khoản không bị xóa trong hệ
+  thống hiện tại nên tên luôn tra được.
+- **Giao diện mới theo hệ thống giao diện sẵn có** (DA-Q-12 (k)). Đặc tả không đặt tiêu chí riêng về khả năng truy cập hay màn hình
+  nhỏ.
 - **Tài khoản bác sĩ** (có theo DA-Q-01): mỗi tài khoản gắn với đúng một bác sĩ và đăng nhập bằng email, mật khẩu demo như
-  các tài khoản khác. Tài khoản này không xuất hiện trong danh sách chọn nhanh cũ.
+  các tài khoản khác. Tài khoản này không xuất hiện trong danh sách chọn nhanh cũ; email được ghi ở màn hình đăng nhập
+  (DA-Q-12 (h), DA-FR-035).
 - **Danh sách chờ vẫn chỉ coi là trùng lịch khi hai lịch hẹn cùng ngày và cùng giờ bắt đầu** (001/FR-008). Khi độ
   dài lượt khám khác nhau, hai lịch hẹn có thể giao nhau mà không cùng giờ bắt đầu; đặc tả này không đổi quy tắc
   đó.
@@ -577,6 +701,10 @@ Người trả lời: thành viên nhóm 11, ngày 2026-12-30. Nội dung hỏi 
 | **DA-Q-06** | Hủy khoảng nghỉ có mời danh sách chờ không | Không | Theo | DA-FR-023, DA-BR-15 |
 | **DA-Q-07** | Đồng hồ để xét "hôm nay" và "bây giờ" | Đồng hồ UTC của hệ thống hiện tại | Theo | DA-FR-012, DA-FR-013, DA-BR-17 |
 | **DA-Q-08** | Các con số giới hạn | Lượt khám 10–120 phút, mặc định 30; mỗi lần mở tối đa 31 ngày; bỏ phần dư | Theo | DA-BR-04, DA-BR-05, DA-BR-08 |
+| **DA-Q-09** | Bác sĩ xem lịch của bác sĩ khác | Xem được, ẩn lý do nghỉ | Khác | DA-FR-032, DA-BR-21 |
+| **DA-Q-10** | Lưu người khai và người hủy khoảng nghỉ | Có lưu và hiển thị | Khác | DA-FR-033, DA-FR-034, DA-BR-22 |
+| **DA-Q-11** | Đề xuất trên khung giờ bị nhân viên dời vào khoảng nghỉ | Đóng ngay | Theo | DA-FR-023, DA-BR-14 |
+| **DA-Q-12** | Mười chi tiết còn lại, (a) đến (k) | Chấp nhận tất cả | Theo | (a) DA-FR-026, DA-BR-23; (b) DA-FR-014, DA-BR-24; (c) DA-FR-029, DA-FR-030; (d) DA-FR-027, DA-BR-25; (e) DA-FR-031, DA-BR-16; (f) DA-FR-008, DA-BR-26; (g) DA-FR-005, DA-FR-016, DA-BR-02, DA-BR-20; (h) DA-FR-035; (i) DA-BR-25; (k) Assumptions |
 
 ## Out of Scope
 
@@ -587,3 +715,6 @@ Người trả lời: thành viên nhóm 11, ngày 2026-12-30. Nội dung hỏi 
 - Thêm, sửa, xóa hồ sơ bác sĩ; đăng ký tài khoản; thay cơ chế đăng nhập demo.
 - Sửa các hạn chế đã biết của chức năng cũ (HT-GAP-*), gồm việc nhân viên tạo được khung giờ chồng nhau và cách
   nạp dữ liệu mẫu. Tính năng này chỉ bảo đảm khoảng nghỉ vẫn đúng khi các hạn chế đó còn tồn tại.
+- Lịch sử thay đổi của ca, giờ nghỉ giữa ca và việc mở khung giờ. Chỉ khoảng nghỉ ghi người khai và người hủy (DA-Q-10).
+- Cảnh báo khi hai người cùng sửa một ca, và thông báo riêng khi lịch hẹn bị dời vào khoảng nghỉ (DA-Q-12 (f), (i)).
+- Khung giờ và lịch hẹn của đồng nghiệp trong màn hình của bác sĩ (DA-BR-21).

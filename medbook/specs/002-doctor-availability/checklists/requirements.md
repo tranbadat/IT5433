@@ -49,5 +49,8 @@ DA-Q-03 chưa có câu trả lời.
   "Ngoại lệ với nguyên tắc I của constitution" của đặc tả; bước plan cần ghi lại trong Constitution Check.
 - Mã 409 và đồng hồ UTC xuất hiện trong đặc tả vì là nội dung nhóm đã chọn và là hành vi nhìn thấy được, không phải
   lựa chọn cách làm.
-- Còn một giả định gắn `[CẦN XÁC NHẬN]`: bác sĩ không xem được lịch và lý do nghỉ của bác sĩ khác. Đặc tả đã có giá
-  trị đề xuất nên không chặn bước plan, nhưng nhóm 11 cần xác nhận.
+- Tại thời điểm rà lần 2 còn một giả định gắn `[CẦN XÁC NHẬN]` về việc bác sĩ xem lịch của bác sĩ khác. Đã được trả lời ở vòng 2.
+
+**Rà soát lần 3, ngày 2026-12-30 (sau clarify vòng 2)**: 16/16 mục vẫn đạt với spec mới. Thêm 16 tiêu chí, 4 yêu cầu, 6 quy tắc và 1 tiêu
+chí thành công từ DA-Q-09 đến DA-Q-12; không còn dấu `[CẦN XÁC NHẬN]`. Script kiểm cho kết quả: 74 tiêu chí, 35 yêu cầu, 26 quy tắc,
+8 tiêu chí thành công, 12 câu hỏi; không mã trùng, không mã lạ, mọi yêu cầu và quy tắc đều có tiêu chí trỏ tới.
