@@ -562,3 +562,7 @@ vào khung giờ không có bác sĩ. US5 thêm sau.
 | 5 | quickstart mục 6 dùng DB `medbook_test_e2e` nhưng chỉ hướng dẫn tạo `medbook_test` | T001 tạo cả hai; nên bổ sung một dòng vào quickstart |
 | 6 | Màn hình đăng nhập đang ghi "Vai trò 2, Tài khoản demo 8"; sau tính năng là 3 vai trò, 14 tài khoản. Spec đã bổ sung ở DA-FR-035 | T015 sửa hai số này; T014 kiểm. Ô chọn nhanh vẫn 8 tài khoản |
 | 7 | CHK007 của `checklists/availability.md` còn `[ ]`; nhóm đã chấp nhận khoảng trống này (DA-Q-12 (k)) | Giữ `[ ]`; người điều phối đã cho đi tiếp vì khoảng trống có nguồn quyết định, không đánh `[x]` cho đẹp |
+
+## Phase 9: Convergence
+
+- [ ] T056 Sửa bốn chỗ còn ghi tài khoản bác sĩ mẫu "chỉ chèn khi email chưa có" thành "chỉ chèn khi email chưa có và bác sĩ đó chưa có tài khoản nào", đúng với `seedDoctorAccounts()` ở `src/db/seed.js` từ commit d9983d4: `specs/002-doctor-availability/data-model.md` mục 4, `specs/002-doctor-availability/research.md` DA-R-08, `doc/data-model.md`, `doc/backend-flows.md` per Constitution VII, DA-R-08 (contradicts)
