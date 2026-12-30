@@ -314,3 +314,8 @@ test("[DA-FR-014] gặp lỗi giữa chừng khi mở khung giờ ⇒ 500 an to�
     await sql("alter table slots drop constraint tmp_reject_eleven");
   }
 });
+
+test("[DA-FR-002] [DA-BR-16] bác sĩ gửi kèm doctorId của chính mình khi mở khung giờ ⇒ được nhận", async () => {
+  const { doctor, monday } = await givenMondayShift();
+  assertOpened(await openSlots(doctor, { doctorId: DOCTORS.HUNG, from: monday, to: monday }), { created: 8 });
+});

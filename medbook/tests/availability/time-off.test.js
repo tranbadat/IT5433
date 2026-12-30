@@ -582,3 +582,9 @@ test("[DA-AC-3.17] [DA-BR-16] nhân viên hủy nghỉ mà thiếu bác sĩ ⇒ 
   }
   assert.deepEqual(await sql("select status from time_off where id = $1", [id]), [{ status: "active" }]);
 });
+
+test("[DA-FR-002] [DA-BR-16] bác sĩ gửi kèm doctorId của chính mình khi khai và hủy nghỉ ⇒ được nhận", async () => {
+  const { doctor, monday } = await givenHungAndMonday();
+  const { timeOff } = await declared(doctor, { startDate: monday, doctorId: DOCTORS.HUNG });
+  assert.equal((await cancelTimeOff(doctor, timeOff.id, { doctorId: DOCTORS.HUNG })).status, 200);
+});

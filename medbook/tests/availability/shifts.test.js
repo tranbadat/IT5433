@@ -1,6 +1,6 @@
 // F04 — DA-US-1: ca làm việc hằng tuần; kèm quyền chung và lỗi an toàn của /api/availability.
 
-const { test, assert, useServer, api, sql, USERS } = require("../helpers/harness");
+const { test, assert, useServer, api, dbDate, sql, USERS } = require("../helpers/harness");
 const {
   DOCTORS, WEEKDAY, assertRejected, assertRejectedUnchanged, bookSlot, createShift, doctorUserId, getOverview,
   insertShift, nextWeekday, removeShift, snapshotDoctor, updateShift,
@@ -328,4 +328,35 @@ test("[DA-AC-1.14] [DA-BR-16] nhân viên sửa, xóa ca mà thiếu bác sĩ �
   await assertRejectedUnchanged(doctors, () => updateShift(USERS.MAI, id, asHung), 404, SHIFT_NOT_FOUND);
   const removeAsHung = () => removeShift(USERS.MAI, id, `?doctorId=${DOCTORS.HUNG}`);
   await assertRejectedUnchanged(doctors, removeAsHung, 404, SHIFT_NOT_FOUND);
+});
+
+// ---------------------------------------------------------------- Chi tiết hợp đồng mà giao diện dựa vào
+
+test("[DA-FR-026] from, to rỗng hoặc không gửi ⇒ cùng khoảng mặc định: hôm nay và 6 ngày tiếp theo", async () => {
+  const doctor = await doctorUserId(DOCTORS.HUNG);
+  const [today, last] = [await dbDate(0), await dbDate(6)];
+  for (const params of [{}, { from: "", to: "" }, { from: today, to: "" }, { from: "", to: last }]) {
+    const response = await getOverview(doctor, params);
+    assert.equal(response.status, 200, response.text);
+    assert.deepEqual([response.body.data.from, response.body.data.to], [today, last]);
+  }
+});
+
+test("[DA-FR-004] [DA-BR-04] [DA-BR-26] sửa ca mà không gửi slotMinutes ⇒ về mặc định 30, không giữ giá trị cũ", async () => {
+  const doctor = await doctorUserId(DOCTORS.HUNG);
+  const id = await insertShift({ doctorId: DOCTORS.HUNG, weekday: WEEKDAY.MON, slotMinutes: 60 });
+
+  const updated = await updateShift(doctor, id, { ...MORNING, slotMinutes: undefined });
+
+  assert.deepEqual([updated.status, updated.body.data.slotMinutes], [200, 30]);
+});
+
+test("[DA-FR-002] [DA-BR-16] bác sĩ gửi kèm doctorId của chính mình khi thêm, sửa, xóa ca ⇒ được nhận", async () => {
+  const doctor = await doctorUserId(DOCTORS.HUNG);
+  const body = { ...MORNING, doctorId: DOCTORS.HUNG };
+  const created = await createShift(doctor, body);
+  assert.equal(created.status, 201, created.text);
+  const { id } = created.body.data;
+  assert.equal((await updateShift(doctor, id, { ...body, doctorId: String(DOCTORS.HUNG) })).status, 200);
+  assert.equal((await removeShift(doctor, id, `?doctorId=${DOCTORS.HUNG}`)).status, 200);
 });
