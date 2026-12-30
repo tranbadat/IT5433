@@ -86,7 +86,8 @@ call 2 POST /availability/time-off "{\"doctorId\":1,\"startDate\":\"$D\",\"start
 ## 6. Kiểm thử tự động
 
 ```bash
-docker compose exec -T db psql -U medbook -d medbook -c "create database medbook_test"   # bỏ qua nếu đã có
+docker compose exec -T db psql -U medbook -d medbook -c "create database medbook_test"       # bỏ qua nếu đã có
+docker compose exec -T db psql -U medbook -d medbook -c "create database medbook_test_e2e"   # bỏ qua nếu đã có
 export DATABASE_URL=postgres://medbook:medbook@localhost:55432/medbook_test               # test xóa sạch DB này
 npm run lint && npm run test:trace && npm run test:coverage
 DATABASE_URL=postgres://medbook:medbook@localhost:55432/medbook_test_e2e npm run test:e2e

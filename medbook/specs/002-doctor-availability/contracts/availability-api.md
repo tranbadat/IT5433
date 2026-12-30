@@ -9,7 +9,8 @@
 - Thành công `{ "data": … }`, lỗi `{ "error": "<tiếng Việt>" }`, header `X-Demo-User-Id` bắt buộc.
 - Ngày `YYYY-MM-DD`, giờ `HH:MM` từ `00:00` đến `23:59`. `weekday` từ 1 (thứ Hai) đến 7 (Chủ nhật).
 - **Bác sĩ nào** (DA-FR-002, DA-FR-031): tham số `doctorId` nằm ở body với `POST`/`PUT`, ở query với `GET`/`DELETE`.
-  - Bác sĩ: không cần gửi, hệ thống lấy từ tài khoản. Chỉ `GET` nhận `doctorId` của người khác, để xem lịch đồng nghiệp.
+  - Bác sĩ: không cần gửi, hệ thống lấy từ tài khoản; gửi mã của chính mình vẫn được nhận. Chỉ `GET` nhận `doctorId` của
+    người khác, để xem lịch đồng nghiệp.
   - Nhân viên: bắt buộc ở **mọi** endpoint, kể cả khi đường dẫn đã có mã ca hoặc mã khoảng nghỉ.
 
 | Method | Đường dẫn | Việc |
@@ -39,6 +40,7 @@ Mọi yêu cầu bị từ chối đều không lưu gì.
 ## `GET /api/availability?doctorId=&from=&to=`
 
 `from` mặc định là hôm nay theo DB, `to` mặc định là `from` cộng 6 ngày; tối đa 31 ngày. Được phép xem ngày đã qua.
+Tham số rỗng (`from=`, `to=`) coi như không gửi.
 
 **200**:
 
@@ -82,10 +84,10 @@ Mọi yêu cầu bị từ chối đều không lưu gì.
   - `cancelled`: chỉ những khoảng có phần chung với `from`–`to`. Có đủ `cancelledBy`, `cancelledAt`; `canCancel` là `false`.
 - `declaredBy`, `cancelledBy`: tên và vai trò (`doctor` hoặc `staff`) của tài khoản đã thao tác. `declaredAt`, `cancelledAt` là thời
   điểm ISO 8601 có múi giờ, khác giờ trên lịch.
-- `slots`: khung giờ từ `from` đến `to`. `state` là một trong `available`, `booked` (có lịch hẹn), `blocked` (nhân viên chặn),
+- `slots`: khung giờ từ `from` đến `to`, sắp theo ngày rồi giờ bắt đầu. `state` là một trong `available`, `booked` (có lịch hẹn), `blocked` (nhân viên chặn),
   `timeOff` (khóa do nghỉ). Thuộc nhiều tình trạng thì lấy theo thứ tự `booked`, `timeOff`, `blocked`, `available` (DA-BR-23).
 - `affectedAppointments`: lịch hẹn đang hoạt động, từ hôm nay trở đi và không phụ thuộc `from`–`to`, nằm trong khoảng nghỉ bất kỳ
-  còn hiệu lực (DA-BR-25). **Bác sĩ** chỉ
+  còn hiệu lực (DA-BR-25), sắp theo ngày rồi giờ bắt đầu. **Bác sĩ** chỉ
   nhận `date`, `startTime`, `endTime`. **Nhân viên** nhận thêm `appointmentId`, `status`, `patientName`, `patientPhone`.
 
 **Lỗi riêng** (400): `Ngày không hợp lệ, dùng dạng YYYY-MM-DD`; `Ngày cuối không được trước ngày đầu`;
@@ -127,7 +129,7 @@ lần gửi sau thắng (DA-BR-26).
 }
 ```
 
-`slotMinutes` bỏ trống thì là 30.
+`slotMinutes` bỏ trống thì là 30, kể cả với `PUT`: không giữ giá trị cũ của ca.
 
 **Thành công**: `POST` → `201`, `PUT` → `200`, `{ "data": shift }` cùng hình dạng phần tử `shifts` ở trên.
 
