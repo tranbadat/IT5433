@@ -419,6 +419,29 @@
                 </form>
                 <div id="shiftList" class="rail-wrap"></div>
               </section>
+
+              <section id="openSlotsPanel" class="panel" data-edit-only>
+                <header class="panel-head">
+                  <div>
+                    <h2>Mở khung giờ</h2>
+                    <p>Tạo khung giờ đặt khám từ ca hằng tuần, từ hôm nay trở đi, mỗi lần tối đa 31 ngày.</p>
+                  </div>
+                </header>
+                <form id="openSlotsForm" class="newslot newslot--last">
+                  <div class="field-grid">
+                    <label class="field">
+                      <span class="field-label">Từ ngày</span>
+                      <input id="openFrom" type="date" />
+                    </label>
+                    <label class="field">
+                      <span class="field-label">Đến ngày</span>
+                      <input id="openTo" type="date" />
+                    </label>
+                  </div>
+                  <button type="submit" class="btn btn--primary btn--block">Mở khung giờ</button>
+                  <div id="openSlotsResult" class="form-result" role="status"></div>
+                </form>
+              </section>
             </div>
           </div>
         </section>

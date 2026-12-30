@@ -1311,6 +1311,24 @@ legend {
   flex: 1 1 14rem;
 }
 
+.newslot--last {
+  border-bottom: 0;
+}
+
+.form-result {
+  font-size: var(--text-sm);
+  color: var(--ink-2);
+}
+
+.form-result:empty {
+  display: none;
+}
+
+.form-result ul {
+  margin-top: 0.2rem;
+  color: var(--muted);
+}
+
 /* ─────────────────────────────  TRỐNG & TOAST  ───────────────────────────── */
 
 .empty {
