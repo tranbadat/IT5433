@@ -1,17 +1,22 @@
 import { el, escapeHtml, roleLabel, toast } from "../api.js";
 import { dayLabel, empty, onClick } from "../ui.js";
 import {
-  context,
   fullDate,
   onSubmit,
   renderAppointments,
   sendChange,
+  sendRowChange,
   timeRange,
 } from "./availabilityContext.js";
 
 /* Khối "Khoảng nghỉ" (DA-US-3). */
 
 /* ─────────────────────────────  Form khai nghỉ  ───────────────────────────── */
+
+/** Khoảng nghỉ có danh sách lịch hẹn bị ảnh hưởng đang hiện dưới form; null khi không hiện gì. */
+let shownTimeOffId = null;
+/** Tăng khi form chuyển sang bác sĩ khác, để kết quả về muộn không hiện nhầm chỗ. */
+let formTurn = 0;
 
 const isByHours = () => el("timeOffForm").elements.timeOffKind.value === "hours";
 
@@ -45,7 +50,8 @@ function readForm() {
   return { ...period, ...(reason ? { reason } : {}) };
 }
 
-function showAffected(appointments) {
+function showAffected(timeOffId, appointments) {
+  shownTimeOffId = timeOffId;
   const box = el("timeOffAffected");
   box.innerHTML = appointments.length
     ? `<p><b>${appointments.length} lịch hẹn nằm trong khoảng nghỉ vừa khai.</b>
@@ -57,28 +63,33 @@ function showAffected(appointments) {
 }
 
 function hideAffected() {
+  shownTimeOffId = null;
   el("timeOffAffected").innerHTML = "";
   el("timeOffAffected").classList.add("hidden");
 }
 
 async function declareTimeOff() {
-  const { doctorId } = context;
+  const turn = formTurn;
+  const reason = el("timeOffReason").value;
   hideAffected();
-  const { affectedAppointments } = await sendChange("POST", "/time-off", readForm());
+  const { timeOff, affectedAppointments } = await sendChange("POST", "/time-off", readForm());
   toast("Đã khai khoảng nghỉ");
-  if (doctorId !== context.doctorId) return;
-  el("timeOffReason").value = "";
-  showAffected(affectedAppointments);
+  if (turn !== formTurn) return;
+  // Lý do cho lần khai sau, nhập trong lúc chờ, thì giữ lại.
+  if (el("timeOffReason").value === reason) el("timeOffReason").value = "";
+  showAffected(timeOff.id, affectedAppointments);
 }
 
-async function cancelTimeOff(id) {
-  await sendChange("POST", `/time-off/${id}/cancel`);
-  // Danh sách của lần khai vừa rồi có thể thuộc chính khoảng nghỉ này.
-  hideAffected();
+async function cancelTimeOff(button) {
+  const id = Number(button.dataset.cancelTimeOff);
+  await sendRowChange(button, "timeOffHeading", "POST", `/time-off/${id}/cancel`);
+  // Chỉ ẩn khi danh sách đang hiện thuộc chính khoảng nghỉ vừa hủy, không phải của lần khai khác.
+  if (id === shownTimeOffId) hideAffected();
   toast("Đã hủy khoảng nghỉ");
 }
 
 export function resetTimeOff() {
+  formTurn += 1;
   el("timeOffForm").reset();
   syncKind();
   hideAffected();
@@ -161,7 +172,7 @@ export function renderTimeOff({ timeOff, canEdit }) {
   list.innerHTML = timeOff.length
     ? `<ol class="rail">${timeOff.map((item) => timeOffRow(item, canEdit)).join("")}</ol>`
     : empty("Không có khoảng nghỉ nào.");
-  onClick(list, "[data-cancel-time-off]", (button) => cancelTimeOff(Number(button.dataset.cancelTimeOff)));
+  onClick(list, "[data-cancel-time-off]", cancelTimeOff);
 }
 
 export function bindTimeOff() {

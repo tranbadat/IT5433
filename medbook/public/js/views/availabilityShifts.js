@@ -1,6 +1,6 @@
 import { el, escapeHtml, toast } from "../api.js";
 import { empty, onClick } from "../ui.js";
-import { onSubmit, sendChange, timeRange } from "./availabilityContext.js";
+import { onSubmit, sendChange, sendRowChange, timeRange } from "./availabilityContext.js";
 
 /* Khối "Ca hằng tuần" (DA-US-1). */
 
@@ -10,6 +10,8 @@ const NEW_SHIFT = { weekday: 1, startTime: "08:00", endTime: "12:00", slotMinute
 
 /** Mã ca đang sửa; null khi form đang ở chế độ thêm ca. */
 let editingId = null;
+/** Tăng mỗi khi form chuyển sang ca khác hay bác sĩ khác, để lần lưu cũ về muộn không đụng vào form mới. */
+let formTurn = 0;
 
 const weekdayName = (weekday) => WEEKDAYS[weekday - 1];
 
@@ -58,6 +60,7 @@ function fillForm(shift) {
 function setMode(shift) {
   const isEditing = Boolean(shift);
   editingId = isEditing ? shift.id : null;
+  formTurn += 1;
   el("shiftSubmit").textContent = isEditing ? "Lưu ca" : "Thêm ca";
   el("shiftCancelEdit").classList.toggle("hidden", !isEditing);
   el("shiftFormTitle").classList.toggle("hidden", !isEditing);
@@ -78,9 +81,9 @@ function startEdit(shift) {
   el("shiftWeekday").focus();
 }
 
-async function saveShift() {
+function readForm() {
   const minutes = el("shiftMinutes").value;
-  const payload = {
+  return {
     weekday: Number(el("shiftWeekday").value),
     startTime: el("shiftStart").value,
     endTime: el("shiftEnd").value,
@@ -88,20 +91,33 @@ async function saveShift() {
     ...(minutes === "" ? {} : { slotMinutes: Number(minutes) }),
     breaks: readBreaks(),
   };
+}
 
+async function saveShift() {
+  const payload = readForm();
   if (!editingId) {
     await sendChange("POST", "/shifts", payload);
     // Giữ nội dung form: các ngày trong tuần thường có ca giống nhau, chỉ cần đổi thứ.
     toast("Đã thêm ca làm việc");
     return;
   }
-  await sendChange("PUT", `/shifts/${editingId}`, payload);
-  resetShiftForm();
+
+  const turn = formTurn;
+  try {
+    await sendChange("PUT", `/shifts/${editingId}`, payload);
+  } catch (error) {
+    // Ca đã bị người khác xóa: về chế độ thêm và giữ nội dung, để thêm lại được nếu vẫn cần.
+    if (error.status === 404 && turn === formTurn) setMode(null);
+    throw error;
+  }
+  // Giữ form nếu trong lúc chờ người dùng đã mở ca khác hoặc nhập thêm vào chính ca này.
+  if (turn === formTurn && JSON.stringify(readForm()) === JSON.stringify(payload)) resetShiftForm();
   toast("Đã lưu ca làm việc");
 }
 
-async function deleteShift(id) {
-  await sendChange("DELETE", `/shifts/${id}`);
+async function deleteShift(button) {
+  const id = Number(button.dataset.deleteShift);
+  await sendRowChange(button, "shiftsHeading", "DELETE", `/shifts/${id}`);
   if (editingId === id) resetShiftForm();
   toast("Đã xóa ca làm việc");
 }
@@ -154,7 +170,7 @@ export function renderShifts({ shifts, canEdit }) {
   onClick(list, "[data-edit-shift]", (button) =>
     startEdit(shifts.find((shift) => shift.id === Number(button.dataset.editShift))),
   );
-  onClick(list, "[data-delete-shift]", (button) => deleteShift(Number(button.dataset.deleteShift)));
+  onClick(list, "[data-delete-shift]", deleteShift);
 }
 
 export function bindShifts() {

@@ -1,5 +1,5 @@
 import { state } from "../state.js";
-import { api, el, escapeHtml } from "../api.js";
+import { api, el, escapeHtml, toast } from "../api.js";
 import { context, onSubmit } from "./availabilityContext.js";
 import { bindShifts, renderShifts, resetShiftForm } from "./availabilityShifts.js";
 import { bindOpenSlots, prepareOpenSlots, resetOpenSlots } from "./availabilityOpenSlots.js";
@@ -14,6 +14,8 @@ const LISTS = ["shiftList", "slotOverview", "timeOffList", "affectedList"];
 
 /** Khoảng ngày đang xem; null thì để máy chủ chọn "hôm nay" theo đồng hồ của DB (DA-BR-17). */
 let range = null;
+/** Khoảng ngày người dùng yêu cầu gần nhất; khác `range` khi lần "Xem lịch" chưa có phản hồi. */
+let requestedRange = null;
 /** Tăng ở mỗi lần tải; phản hồi của lần tải cũ bị bỏ để không vẽ nhầm lịch của bác sĩ khác. */
 let loadTurn = 0;
 
@@ -62,6 +64,7 @@ export function clearAvailability() {
 /** Gọi sau mỗi lần đăng nhập: bác sĩ xem lịch của mình, nhân viên chưa chọn ai. */
 export async function initAvailability() {
   range = null;
+  requestedRange = null;
   switchDoctor(state.user.doctorId);
   fillDoctorOptions(await api("/api/doctors"));
   switchDoctor(state.user.doctorId);
@@ -99,21 +102,37 @@ function render(data) {
   syncNav();
 }
 
-export async function loadAvailability(nextRange = range) {
+/**
+ * Tải và vẽ lại lịch. `newRange` là khoảng ngày vừa chọn; không có thì dùng khoảng được yêu cầu gần
+ * nhất, nên lần tải lại do một thay đổi khác gây ra không làm mất khoảng ngày người dùng vừa chọn.
+ */
+export async function loadAvailability(newRange) {
   if (!ROLES.includes(state.user?.role) || !context.doctorId) return;
 
+  const nextRange = newRange || requestedRange;
+  requestedRange = nextRange;
   loadTurn += 1;
   const turn = loadTurn;
   const params = new URLSearchParams({
     ...(isOwnSchedule() ? {} : { doctorId: context.doctorId }),
     ...(nextRange || {}),
   });
-  const data = await api(`/api/availability?${params}`);
-  if (turn !== loadTurn) return;
-
-  // Chỉ nhớ khoảng ngày đã được chấp nhận, để lần tải sau không lặp lại lỗi nhập ngày.
-  range = nextRange;
-  render(data);
+  try {
+    const data = await api(`/api/availability?${params}`);
+    if (turn !== loadTurn) return;
+    range = nextRange;
+    render(data);
+  } catch (error) {
+    // Đã có lần tải mới hơn, có thể của bác sĩ khác: lỗi này không còn liên quan.
+    if (turn !== loadTurn) return;
+    const isReloadOfNewRange = !newRange && requestedRange !== range;
+    // Về khoảng đã được chấp nhận, để lần tải sau không lặp lại lỗi nhập ngày.
+    requestedRange = range;
+    if (!isReloadOfNewRange) throw error;
+    // Lần tải lại này đã thay lần "Xem lịch" bị từ chối: báo lỗi đó, rồi vẫn cập nhật theo khoảng cũ.
+    toast(error.message);
+    await loadAvailability();
+  }
 }
 
 export function bindAvailability(guard) {

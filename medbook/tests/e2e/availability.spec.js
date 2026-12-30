@@ -97,6 +97,42 @@ async function viewRange(page, from, to) {
   await form.getByRole("button", { name: "Xem lịch" }).click();
 }
 
+/**
+ * Giữ phản hồi của yêu cầu đầu tiên khớp `method` và `pattern`, để tạo lại tình huống mạng chậm mà
+ * không phụ thuộc thời gian. `arrived` xong khi máy chủ đã xử lý; `release()` trả phản hồi về trang
+ * và chờ trang xử lý xong. `status`, `body` thay phản hồi thật bằng một lỗi.
+ */
+async function holdResponse(page, method, pattern, { status, body } = {}) {
+  let markArrived;
+  let open;
+  let markDone;
+  const arrived = new Promise((resolve) => { markArrived = resolve; });
+  const gate = new Promise((resolve) => { open = resolve; });
+  const done = new Promise((resolve) => { markDone = resolve; });
+  let isUsed = false;
+  await page.route(pattern, async (route) => {
+    if (isUsed || route.request().method() !== method) {
+      await route.fallback();
+      return;
+    }
+    isUsed = true;
+    const response = await route.fetch();
+    markArrived();
+    await gate;
+    await route.fulfill(status ? { status, json: body } : { response });
+    markDone();
+  });
+  return {
+    arrived,
+    release: async () => {
+      open();
+      await done;
+      // Hai khung hình: đủ để trang đọc phản hồi và chạy hết phần xử lý sau đó.
+      await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+    },
+  };
+}
+
 const rows = (page, listId) => page.locator(`#${listId} .rail-row`);
 const toastText = (page) => page.locator("#toast");
 const viDate = (iso) => iso.split("-").reverse().join("/");
@@ -251,6 +287,110 @@ test.describe("DA-US-1 Ca hằng tuần", () => {
     await expect(toastText(page)).toHaveText("Đã xóa ca làm việc");
     await expect(page.getByText("Chưa có ca làm việc nào.")).toBeVisible();
     expect(await sql("select count(*)::int as n from work_shifts")).toEqual([{ n: 0 }]);
+  });
+
+  test("[DA-FR-004] mạng chậm: bấm sửa ca khác khi lần lưu trước chưa xong ⇒ nội dung đang sửa không bị xóa và lưu đúng ca", async ({ page, request }) => {
+    await setupAs(request, DOCTORS.hung.email, "POST", "/api/availability/shifts", MORNING_SHIFT);
+    await setupAs(request, DOCTORS.hung.email, "POST", "/api/availability/shifts", {
+      ...MORNING_SHIFT, weekday: 2, startTime: "13:00", endTime: "17:00",
+    });
+    await loginAs(page, DOCTORS.hung.email);
+    const form = page.locator("#shiftForm");
+    const held = await holdResponse(page, "PUT", /\/api\/availability\/shifts\/\d+$/);
+
+    await page.getByRole("button", { name: "Sửa ca Thứ Hai" }).click();
+    await form.getByLabel("Kết thúc").fill("11:00");
+    await form.getByRole("button", { name: "Lưu ca" }).click();
+    await held.arrived;
+    await page.getByRole("button", { name: "Sửa ca Thứ Ba" }).click();
+    await form.getByLabel("Kết thúc").fill("18:00");
+    await held.release();
+
+    await expect(toastText(page)).toHaveText("Đã lưu ca làm việc");
+    await expect(page.locator("#shiftFormTitle")).toHaveText("Đang sửa ca Thứ Ba 13:00–17:00");
+    await expect(form.getByLabel("Bắt đầu")).toHaveValue("13:00");
+    await expect(form.getByLabel("Kết thúc")).toHaveValue("18:00");
+    await form.getByRole("button", { name: "Lưu ca" }).click();
+    await expect(rows(page, "shiftList").nth(1).locator(".rail-time")).toHaveText(/^\s*13:00\s*18:00\s*$/);
+    expect(await sql("select weekday, to_char(end_time, 'HH24:MI') as e from work_shifts order by weekday")).toEqual([
+      { weekday: 1, e: "11:00" },
+      { weekday: 2, e: "18:00" },
+    ]);
+  });
+
+  test("[DA-FR-004] mạng chậm: sửa tiếp chính ca đang lưu ⇒ phần nhập thêm không bị xóa", async ({ page, request }) => {
+    await setupAs(request, DOCTORS.hung.email, "POST", "/api/availability/shifts", MORNING_SHIFT);
+    await loginAs(page, DOCTORS.hung.email);
+    const form = page.locator("#shiftForm");
+    const held = await holdResponse(page, "PUT", /\/api\/availability\/shifts\/\d+$/);
+
+    await page.getByRole("button", { name: "Sửa ca Thứ Hai" }).click();
+    await form.getByLabel("Kết thúc").fill("11:00");
+    await form.getByRole("button", { name: "Lưu ca" }).click();
+    await held.arrived;
+    await form.getByLabel("Kết thúc").fill("10:30");
+    await held.release();
+
+    await expect(toastText(page)).toHaveText("Đã lưu ca làm việc");
+    await expect(form.getByLabel("Kết thúc")).toHaveValue("10:30");
+    await expect(form.getByRole("button", { name: "Lưu ca" })).toBeVisible();
+  });
+
+  for (const { action, method, submit, message } of [
+    { action: "lưu ca", method: "PUT", submit: "Lưu ca", message: "Đã lưu ca làm việc" },
+    { action: "thêm ca", method: "POST", submit: "Thêm ca", message: "Đã thêm ca làm việc" },
+  ]) {
+    test(`[DA-FR-004] [DA-FR-031] mạng chậm: nhân viên đổi sang bác sĩ khác khi đang ${action} ⇒ form của bác sĩ mới còn nguyên`, async ({ page, request }) => {
+      await setupAs(request, DOCTORS.hung.email, "POST", "/api/availability/shifts", MORNING_SHIFT);
+      await loginAs(page, ACCOUNTS.mai.email);
+      await chooseDoctor(page, DOCTORS.hung);
+      const form = page.locator("#shiftForm");
+      const held = await holdResponse(page, method, /\/api\/availability\/shifts(\/\d+)?$/);
+
+      if (method === "PUT") await page.getByRole("button", { name: "Sửa ca Thứ Hai" }).click();
+      await form.getByRole("combobox", { name: "Thứ", exact: true }).selectOption({ label: "Thứ Năm" });
+      await form.getByRole("button", { name: submit }).click();
+      await held.arrived;
+      await chooseDoctor(page, DOCTORS.mai);
+      await form.getByLabel("Bắt đầu").fill("13:00");
+      await form.getByLabel("Kết thúc").fill("17:00");
+      await held.release();
+
+      await expect(toastText(page)).toHaveText(message);
+      await expect(form.getByLabel("Bắt đầu")).toHaveValue("13:00");
+      await expect(form.getByLabel("Kết thúc")).toHaveValue("17:00");
+      await expect(page.locator("#availabilityWho")).toContainText(DOCTORS.mai.name);
+      await expect(page.getByText("Chưa có ca làm việc nào.")).toBeVisible();
+    });
+  }
+
+  test("[DA-FR-004] ca đang sửa đã bị người khác xóa ⇒ báo lỗi, form về chế độ thêm và giữ nội dung để thêm lại", async ({ page, request }) => {
+    const shift = await setupAs(request, DOCTORS.hung.email, "POST", "/api/availability/shifts", MORNING_SHIFT);
+    await loginAs(page, DOCTORS.hung.email);
+    const form = page.locator("#shiftForm");
+    await page.getByRole("button", { name: "Sửa ca Thứ Hai" }).click();
+    await form.getByLabel("Kết thúc").fill("11:00");
+    await setupAs(request, ACCOUNTS.mai.email, "DELETE", `/api/availability/shifts/${shift.id}?doctorId=1`);
+
+    await form.getByRole("button", { name: "Lưu ca" }).click();
+
+    await expect(toastText(page)).toHaveText("Không tìm thấy ca làm việc");
+    await expect(rows(page, "shiftList")).toHaveCount(0);
+    await expect(page.locator("#shiftFormTitle")).toBeHidden();
+    await expect(form.getByLabel("Kết thúc")).toHaveValue("11:00");
+    await form.getByRole("button", { name: "Thêm ca" }).click();
+    await expect(toastText(page)).toHaveText("Đã thêm ca làm việc");
+    await expect(rows(page, "shiftList").locator(".rail-time")).toHaveText(/^\s*08:00\s*11:00\s*$/);
+  });
+
+  test("[DA-FR-004] xóa ca bằng bàn phím ⇒ tiêu điểm về tiêu đề \"Ca hằng tuần\", không rơi về đầu trang", async ({ page, request }) => {
+    await setupAs(request, DOCTORS.hung.email, "POST", "/api/availability/shifts", MORNING_SHIFT);
+    await loginAs(page, DOCTORS.hung.email);
+
+    await page.getByRole("button", { name: "Xóa ca Thứ Hai" }).press("Enter");
+
+    await expect(page.getByText("Chưa có ca làm việc nào.")).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Ca hằng tuần" })).toBeFocused();
   });
 });
 
@@ -449,6 +589,50 @@ test.describe("DA-US-3 Khoảng nghỉ", () => {
     await expect(rows(page, "timeOffList")).toHaveCount(1);
     await expect(rows(page, "timeOffList")).toContainText("10:00–11:30");
   });
+
+  test("[DA-FR-021] hủy khoảng nghỉ bằng bàn phím ⇒ tiêu điểm về tiêu đề \"Khoảng nghỉ\", kể cả khi người khác đã hủy trước", async ({ page, request }) => {
+    const day = await nextMonday();
+    const declare = (startTime, endTime) =>
+      setupAs(request, DOCTORS.hung.email, "POST", "/api/availability/time-off", { startDate: day, startTime, endTime });
+    await declare("08:00", "09:00");
+    const { timeOff: second } = await declare("10:00", "11:00");
+    await loginAs(page, DOCTORS.hung.email);
+    const heading = page.getByRole("heading", { name: "Khoảng nghỉ" });
+    const cancelButton = (hours) => page.getByRole("button", { name: `Hủy khoảng nghỉ ${hours}` });
+
+    await cancelButton("08:00–09:00").press("Enter");
+    await expect(toastText(page)).toHaveText("Đã hủy khoảng nghỉ");
+    await expect(cancelButton("08:00–09:00")).toHaveCount(0);
+    await expect(heading).toBeFocused();
+
+    await setupAs(request, DOCTORS.hung.email, "POST", `/api/availability/time-off/${second.id}/cancel`);
+    await cancelButton("10:00–11:00").press("Enter");
+    await expect(toastText(page)).toHaveText("Khoảng nghỉ đã bị hủy");
+    await expect(cancelButton("10:00–11:00")).toHaveCount(0);
+    await expect(heading).toBeFocused();
+  });
+
+  test("[DA-FR-019] [DA-FR-021] mạng chậm: hủy khoảng nghỉ cũ xong sau khi khai khoảng mới ⇒ lịch hẹn bị ảnh hưởng của khoảng mới vẫn hiện", async ({ page, request }) => {
+    const day = await nextMonday();
+    await addSlot({ doctorId: 1, date: day, start: "09:00", end: "09:30", status: "booked", patientId: 5 });
+    await setupAs(request, DOCTORS.hung.email, "POST", "/api/availability/time-off", {
+      startDate: day, startTime: "14:00", endTime: "15:00",
+    });
+    await loginAs(page, ACCOUNTS.mai.email);
+    await chooseDoctor(page, DOCTORS.hung);
+    const form = page.locator("#timeOffForm");
+    const held = await holdResponse(page, "POST", /\/time-off\/\d+\/cancel$/);
+
+    await page.getByRole("button", { name: "Hủy khoảng nghỉ 14:00–15:00" }).click();
+    await held.arrived;
+    await form.getByLabel("Ngày đầu").fill(day);
+    await form.getByRole("button", { name: "Khai nghỉ" }).click();
+    await expect(page.locator("#timeOffAffected")).toContainText("Đỗ Hoàng Nam");
+    await held.release();
+
+    await expect(toastText(page)).toHaveText("Đã hủy khoảng nghỉ");
+    await expect(page.locator("#timeOffAffected")).toContainText("Đỗ Hoàng Nam");
+  });
 });
 
 /* ═════════════════════════════  DA-US-4  ═════════════════════════════ */
@@ -601,5 +785,57 @@ test.describe("DA-US-5 Tổng quan lịch và lịch hẹn cần xử lý", () =
     await chooseDoctor(page, DOCTORS.hung);
     await expect(page.locator("#shiftForm")).toBeVisible();
     await expect(page.locator("#availabilityReadonly")).toBeHidden();
+  });
+
+  test("[DA-FR-026] khoảng ngày vừa bấm \"Xem lịch\" không bị lần tải lại đến sau ghi đè", async ({ page }) => {
+    const day = await nextMonday();
+    await loginAs(page, DOCTORS.hung.email);
+    const held = await holdResponse(page, "GET", new RegExp(`/api/availability\\?.*from=${day}`));
+
+    await viewRange(page, day, day);
+    await held.arrived;
+    // Lần tải lại do một thay đổi khác gây ra, tới khi "Xem lịch" chưa có phản hồi.
+    const reloaded = page.waitForResponse(/\/api\/availability(\?|$)/);
+    await page.evaluate(() => window.dispatchEvent(new CustomEvent("medbook:reload")));
+    await reloaded;
+    await held.release();
+
+    await expect(page.locator("#availabilityFrom")).toHaveValue(day);
+    await expect(page.locator("#availabilityTo")).toHaveValue(day);
+  });
+
+  test("[DA-FR-026] khoảng ngày bị từ chối ⇒ báo lỗi, các lần tải sau vẫn dùng khoảng đang xem", async ({ page }) => {
+    const day = await nextMonday();
+    const today = await dbToday();
+    await loginAs(page, DOCTORS.hung.email);
+    const held = await holdResponse(page, "GET", new RegExp(`/api/availability\\?.*from=${day}`));
+
+    await viewRange(page, day, today);
+    await held.arrived;
+    await page.evaluate(() => window.dispatchEvent(new CustomEvent("medbook:reload")));
+    await held.release();
+    await expect(toastText(page)).toHaveText("Ngày cuối không được trước ngày đầu");
+    await expect(page.locator("#availabilityFrom")).toHaveValue(today);
+
+    await page.locator("#shiftForm").getByRole("button", { name: "Thêm ca" }).click();
+    await expect(toastText(page)).toHaveText("Đã thêm ca làm việc");
+    await expect(rows(page, "shiftList")).toHaveCount(1);
+    await expect(page.locator("#apiStatus")).toHaveText("Đã kết nối");
+  });
+
+  test("[DA-FR-027] lần tải của bác sĩ trước bị lỗi sau khi nhân viên đã chuyển sang bác sĩ khác ⇒ không báo lỗi", async ({ page }) => {
+    await loginAs(page, ACCOUNTS.mai.email);
+    const held = await holdResponse(page, "GET", /\/api\/availability\?.*doctorId=1/, {
+      status: 500, body: { error: "Lỗi máy chủ" },
+    });
+
+    await page.locator("#availabilityForm").getByLabel("Bác sĩ").selectOption(String(DOCTORS.hung.doctorId));
+    await held.arrived;
+    await chooseDoctor(page, DOCTORS.mai);
+    await held.release();
+
+    await expect(toastText(page)).not.toHaveText("Lỗi máy chủ");
+    await expect(page.locator("#availabilityWho")).toContainText(DOCTORS.mai.name);
+    await expect(page.locator("#shiftForm")).toBeVisible();
   });
 });
