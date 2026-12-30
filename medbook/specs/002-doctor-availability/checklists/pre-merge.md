@@ -9,7 +9,7 @@
 
 ## Hard gate 1 — Analyze
 
-- [x] CHK001 Không còn finding CRITICAL/HIGH chưa xử lý? — Yes (analyze chạy lại trên `39d554e`). Hai finding của lần trước đã đóng: bốn tài liệu nay ghi đúng điều kiện nạp tài khoản ở `src/db/seed.js:36-38` (T056, 317cc62); phần AI diễn giải ở DA-BR-21, 22, 25 đã được nhóm xác nhận (DA-Q-13). Còn finding MEDIUM và LOW: thứ tự tài liệu và mã (CHK014); `tasks.md:33` và lệnh Cổng pha ở `tasks.md:53` vẫn ghi `harness.js` không được đổi, trái ngoại lệ trong plan.
+- [x] CHK001 Không còn finding CRITICAL/HIGH chưa xử lý? — Yes (analyze chạy lại trên `39d554e`). Hai finding của lần trước đã đóng: bốn tài liệu nay ghi đúng điều kiện nạp tài khoản ở `src/db/seed.js:36-38` (T056, 317cc62); phần AI diễn giải ở DA-BR-21, 22, 25 đã được nhóm xác nhận (DA-Q-13). Còn finding MEDIUM và LOW: thứ tự tài liệu và mã (CHK014); `tasks.md:33` và lệnh Cổng pha ở `tasks.md:53` vẫn ghi `harness.js` không được đổi, trái ngoại lệ trong plan. *(Người điều phối ghi thêm: hai chỗ trong `tasks.md` đã sửa ở def8122.)*
 - [x] CHK002 Finding C1, H1, M1–M7 của lần analyze trước khi viết mã đã được xử lý? — Yes (diff b9f380c; C1 có test `tests/availability/concurrency.test.js:205`). L1–L4 không kiểm được: báo cáo gốc không lưu trong repo và thông điệp commit không nhắc tới.
 
 ## Hard gate 2 — Test

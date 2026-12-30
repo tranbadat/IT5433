@@ -30,6 +30,8 @@ description: "Task list for Quản lý lịch làm việc và thời gian nghỉ
    test DB chỉ gắn `[DA-BR-*]` hoặc `[DA-FR-*]`, không gắn `[DA-AC-*]`; nếu không, cổng truy vết sẽ tính nhầm là đã có test API.
    Không dùng `.only`, `.skip`, `.todo`.
 3. **Commit theo pha, không commit khi đang đỏ.** Commit của mỗi agent chỉ tạo ở checkpoint, khi các lệnh dưới đều đạt.
+   **Ngoại lệ khi implement**: test đỏ được commit riêng ngay trước commit mã, tiêu đề ghi `(đỏ)`, để lịch sử cho thấy test đi trước. Cổng pha vẫn phải
+   đạt ở commit mã.
 4. **Không sửa test cũ**: `tests/api.test.js`, `tests/waitlist.test.js`, `tests/regression/*.test.js`, các tệp `tests/e2e/*` đã có, `tests/helpers/harness.js`
    (ngoại lệ duy nhất: một dòng ở T057, nhóm đồng ý ngày 2026-12-30).
 5. **Tài liệu trước, mã sau.** Thấy spec, plan hoặc hợp đồng sai hay thiếu thì dừng, sửa tài liệu qua đúng bước rồi mới sửa mã
